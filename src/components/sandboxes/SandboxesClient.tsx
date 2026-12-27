@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { Loader2, Plus } from "lucide-react";
+import { JavaSandbox } from "@/components/sandboxes/JavaSandbox";
 import { ManualDrillsTab } from "@/components/sandboxes/ManualDrillsTab";
 import { SpotBugTab } from "@/components/sandboxes/SpotBugTab";
 import { SqlRunnerTab } from "@/components/sandboxes/SqlRunnerTab";
+import type { JavaChallenge } from "@/lib/javaTypes";
 import type {
   BugChallenge,
   Concept,
@@ -17,18 +19,23 @@ interface SandboxesClientProps {
   syncMeta?: SyncMeta;
   bugChallenges: BugChallenge[];
   manualDrills: ManualDrill[];
+  javaChallenges: JavaChallenge[];
 }
 
-type SandboxTab = "sql" | "bug" | "manual";
+type SandboxTab = "sql" | "bug" | "manual" | "java";
 export type SandboxDifficulty = "Core" | "Intermediate" | "Advanced";
 
 export function SandboxesClient({
   bugChallenges,
   manualDrills,
+  javaChallenges,
 }: SandboxesClientProps) {
   const [activeTab, setActiveTab] = useState<SandboxTab>("sql");
   const [genDifficulty, setGenDifficulty] =
     useState<SandboxDifficulty>("Intermediate");
+  const [javaTaskType, setJavaTaskType] = useState<
+    "java-coding" | "java-output"
+  >("java-coding");
   const [generating, setGenerating] = useState(false);
   const [generateNonce, setGenerateNonce] = useState(0);
 
@@ -36,13 +43,14 @@ export function SandboxesClient({
     <div className="min-h-[calc(100vh-4rem)] flex flex-col">
       {/* Slim Sub-Header Bar */}
       <div className="bg-surface w-full border-b border-subtle px-4 sm:px-6 lg:px-10 xl:px-12 flex flex-wrap items-center justify-between gap-3">
-        {/* Left: 3 Tabs */}
+        {/* Left: 4 Tabs */}
         <div className="flex items-center gap-6 overflow-x-auto overflow-y-hidden sm:overflow-visible [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
           {(
             [
               { id: "sql", label: "SQL Runner" },
               { id: "bug", label: "Spot the Bug" },
               { id: "manual", label: "Manual Testing Drills" },
+              { id: "java", label: "Java Programming" },
             ] as const
           ).map((tab) => {
             const isActive = activeTab === tab.id;
@@ -63,8 +71,8 @@ export function SandboxesClient({
           })}
         </div>
 
-        {/* Right: Difficulty Dropdown + Generate New Task */}
-        <div className="flex items-center gap-2 py-2">
+        {/* Right: Difficulty Dropdown + Java Task Picker + Generate New Task */}
+        <div className="flex flex-wrap items-center gap-2 py-2">
           <select
             aria-label="Generated task difficulty"
             value={genDifficulty}
@@ -77,6 +85,22 @@ export function SandboxesClient({
             <option value="Intermediate">Intermediate</option>
             <option value="Advanced">Advanced</option>
           </select>
+
+          {activeTab === "java" && (
+            <select
+              aria-label="Generated Java task type"
+              value={javaTaskType}
+              onChange={(e) =>
+                setJavaTaskType(
+                  e.target.value as "java-coding" | "java-output"
+                )
+              }
+              className="rounded border border-subtle bg-page px-2.5 py-1.5 text-base sm:text-xs text-primary focus:outline-none focus:border-accent"
+            >
+              <option value="java-coding">Coding</option>
+              <option value="java-output">Predict Output</option>
+            </select>
+          )}
 
           <button
             type="button"
@@ -114,6 +138,15 @@ export function SandboxesClient({
           <ManualDrillsTab
             drills={manualDrills}
             genDifficulty={genDifficulty}
+            generateNonce={generateNonce}
+            onGeneratingChange={setGenerating}
+          />
+        )}
+        {activeTab === "java" && (
+          <JavaSandbox
+            initialChallenges={javaChallenges}
+            genDifficulty={genDifficulty}
+            genTaskType={javaTaskType}
             generateNonce={generateNonce}
             onGeneratingChange={setGenerating}
           />

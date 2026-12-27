@@ -18,7 +18,20 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "Quality Workbench | Testing Interview Practice & Skill Building",
   description:
-    "Interactive mock interviews, Question Bank, Job Analysis, and hands-on sandboxes for test engineers and automation specialists.",
+    "Interactive mock interviews, Question Bank, Job Analysis, and hands-on Sandboxes (Java Programming coding challenges and output tracing, SQL Runner, Spot the Bug, and Manual Testing Drills) across Core Java, Selenium, Playwright, Postman, REST Assured, JMeter, SQL, and Manual Testing.",
+  keywords: [
+    "Quality Workbench",
+    "Java programming",
+    "OpenJDK 25",
+    "output tracing",
+    "Selenium",
+    "Playwright",
+    "Postman",
+    "REST Assured",
+    "JMeter",
+    "SQL",
+    "Manual Testing",
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

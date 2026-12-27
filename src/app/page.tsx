@@ -21,8 +21,8 @@ export default function LandingPage() {
             <p className="text-base text-secondary leading-relaxed">
               Built for test engineers and automation specialists preparing for
               technical rounds. Rehearse voice or text interviews, break down
-              target job descriptions, review curated concepts, and solve SQL
-              and debugging drills.
+              target job descriptions, review curated concepts, and solve Java,
+              SQL, and debugging drills.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -42,8 +42,8 @@ export default function LandingPage() {
             </div>
 
             <p className="font-mono text-xs text-secondary pt-1 leading-relaxed">
-              Selenium · Playwright · Postman · REST Assured · JMeter · SQL ·
-              Manual Testing
+              Core Java · Selenium · Playwright · Postman · REST Assured ·
+              JMeter · SQL · Manual Testing
             </p>
           </div>
 
@@ -155,9 +155,9 @@ WHERE p.payment_id IS NULL;`}
                   Question Bank
                 </h2>
                 <p className="text-sm text-secondary leading-relaxed">
-                  Search and filter core to advanced concepts across automation,
-                  API, performance, SQL, and manual testing with cached model
-                  answers.
+                  Search and filter core to advanced concepts across Java,
+                  automation, API, performance, SQL, and manual testing with
+                  cached model answers.
                 </p>
               </div>
               <div className="mt-auto inline-flex items-center gap-1.5 text-xs font-medium text-accent">
@@ -201,8 +201,9 @@ WHERE p.payment_id IS NULL;`}
                   Sandboxes
                 </h2>
                 <p className="text-sm text-secondary leading-relaxed">
-                  Practice hands-on with an SQLite runner, Spot the Bug code
-                  reviews, and Manual Testing drills with fresh task generation.
+                  Practice hands-on with a Java Programming compiler and output
+                  tracer, an SQLite runner, Spot the Bug reviews, and Manual
+                  Testing drills.
                 </p>
               </div>
               <div className="mt-auto inline-flex items-center gap-1.5 text-xs font-medium text-accent">
