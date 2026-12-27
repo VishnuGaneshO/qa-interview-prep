@@ -3,64 +3,11 @@ import { ArrowRight, Mic, Target, Terminal } from "lucide-react";
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-page text-primary flex flex-col">
-      {/* Top Navigation */}
-      <header className="border-b border-subtle bg-surface">
-        <div className="max-w-[1100px] mx-auto px-6 h-16 flex items-center justify-between gap-6">
-          <Link
-            href="/"
-            className="text-base font-semibold tracking-tight text-primary"
-          >
-            QA Prep
-          </Link>
-
-          <nav className="hidden sm:flex items-center gap-7 text-sm text-secondary">
-            <Link
-              href="/dashboard"
-              className="hover:text-primary transition-colors"
-            >
-              Workspace
-            </Link>
-            <Link
-              href="/interview"
-              className="hover:text-primary transition-colors"
-            >
-              Mock Interviews
-            </Link>
-            <Link
-              href="/sandboxes"
-              className="hover:text-primary transition-colors"
-            >
-              Sandboxes
-            </Link>
-            <Link
-              href="/questions"
-              className="hover:text-primary transition-colors"
-            >
-              Q&amp;A Bank
-            </Link>
-            <Link
-              href="/jd-analysis"
-              className="hover:text-primary transition-colors"
-            >
-              JD Analysis
-            </Link>
-          </nav>
-
-          <Link
-            href="/dashboard"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent hover:bg-accent-hover text-white text-sm font-medium transition-colors"
-          >
-            <span>Open Workspace</span>
-            <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
-          </Link>
-        </div>
-      </header>
-
+    <div className="min-h-[calc(100vh-4rem)] bg-page text-primary flex flex-col">
       {/* Main Content */}
       <main className="flex-1">
         {/* Split Hero */}
-        <section className="max-w-[1100px] mx-auto px-6 py-16 md:py-24 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+        <section className="max-w-6xl mx-auto px-6 py-16 md:py-24 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           <div className="lg:col-span-6 space-y-6">
             <span className="inline-block font-mono text-[11px] uppercase tracking-wider px-2.5 py-1 rounded border border-accent/30 bg-accent/5 text-accent">
               QA &amp; TEST AUTOMATION INTERVIEW PREP
@@ -85,10 +32,10 @@ export default function LandingPage() {
                 <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
               </Link>
               <Link
-                href="/dashboard"
+                href="/questions"
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded border border-subtle bg-surface hover:bg-page text-primary text-sm font-medium transition-colors"
               >
-                <span>Open Workspace</span>
+                <span>Browse Q&amp;A Bank</span>
               </Link>
             </div>
           </div>
@@ -136,24 +83,21 @@ WHERE p.payment_id IS NULL;`}
 
         {/* Bottom Feature Columns */}
         <section className="border-t border-subtle bg-surface">
-          <div className="max-w-[1100px] mx-auto px-6 py-14 grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div className="space-y-2.5">
+          <div className="max-w-6xl mx-auto px-6 py-14 grid grid-cols-1 md:grid-cols-3 gap-8">
+            <Link href="/interview" className="space-y-2.5 block group">
               <div className="w-8 h-8 rounded border border-subtle bg-page flex items-center justify-center text-accent">
                 <Mic className="w-4 h-4" strokeWidth={1.5} />
               </div>
-              <h2 className="text-sm font-semibold text-primary">
+              <h2 className="text-sm font-semibold text-primary group-hover:text-accent transition-colors">
                 Voice &amp; Text Mock Interviews
               </h2>
               <p className="text-sm text-secondary leading-relaxed">
                 Answer realistic scenario prompts by voice or keyboard, handle
                 targeted follow-ups, and review covered vs. missed points.
               </p>
-            </div>
+            </Link>
 
-            <Link
-              href="/jd-analysis"
-              className="space-y-2.5 block group"
-            >
+            <Link href="/jd-analysis" className="space-y-2.5 block group">
               <div className="w-8 h-8 rounded border border-subtle bg-page flex items-center justify-center text-accent">
                 <Target className="w-4 h-4" strokeWidth={1.5} />
               </div>
@@ -166,18 +110,18 @@ WHERE p.payment_id IS NULL;`}
               </p>
             </Link>
 
-            <div className="space-y-2.5">
+            <Link href="/sandboxes" className="space-y-2.5 block group">
               <div className="w-8 h-8 rounded border border-subtle bg-page flex items-center justify-center text-accent">
                 <Terminal className="w-4 h-4" strokeWidth={1.5} />
               </div>
-              <h2 className="text-sm font-semibold text-primary">
+              <h2 className="text-sm font-semibold text-primary group-hover:text-accent transition-colors">
                 Interactive Sandboxes
               </h2>
               <p className="text-sm text-secondary leading-relaxed">
                 Run SQL JOIN queries in-browser, spot real automation bugs in
                 Selenium and Playwright code, and practice timed manual drills.
               </p>
-            </div>
+            </Link>
           </div>
         </section>
       </main>

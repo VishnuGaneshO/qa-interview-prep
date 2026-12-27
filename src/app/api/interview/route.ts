@@ -4,6 +4,7 @@ import type {
   Concept,
   EvaluationVerdict,
   InterviewEvaluation,
+  InterviewJdContext,
   InterviewMode,
   Rating,
 } from "@/types/schema";
@@ -17,6 +18,7 @@ interface InterviewRequestBody {
   followupQuestion?: string;
   followupAnswer?: string;
   isRapid?: boolean;
+  jdContext?: InterviewJdContext | null;
 }
 
 interface AskResponse {
@@ -46,6 +48,17 @@ export async function POST(req: Request) {
         ? body.recentScenarios.map((s) => `- ${s}`).join("\n")
         : "None";
 
+      const jdPromptSection = body.jdContext
+        ? `\nTarget Job Description Context:
+Role: ${body.jdContext.role_title} (${body.jdContext.seniority_level})
+Skills/Tools: ${[
+            ...body.jdContext.core_skills,
+            ...body.jdContext.tools_and_stack,
+          ].join(", ")}
+Focus Areas: ${body.jdContext.focus_areas.join(", ")}
+Tailor the scenario to feel directly relevant to this role.`
+        : "";
+
       const result = await generateJson<AskResponse>({
         systemPrompt: `You are a Senior QA Lead / SDET interviewer conducting a real technical round.
 Ask ONE clear, realistic interview question testing the given concept.
@@ -71,7 +84,7 @@ Subtopic: ${concept.subtopic}
 Concept: ${concept.title}
 Difficulty: ${concept.difficulty}
 Key Points to Probe:
-${concept.key_points.map((p) => `- ${p}`).join("\n")}
+${concept.key_points.map((p) => `- ${p}`).join("\n")}${jdPromptSection}
 
 Previously Used Scenarios (DO NOT REPEAT):
 ${recent}`,
