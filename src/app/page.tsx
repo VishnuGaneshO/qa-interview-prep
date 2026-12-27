@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Mic, Target, Terminal } from "lucide-react";
+import { ArrowRight, BookOpen, Mic, Target, Terminal } from "lucide-react";
 
 export default function LandingPage() {
   return (
@@ -81,55 +81,103 @@ WHERE p.payment_id IS NULL;`}
           </div>
         </section>
 
-        {/* Bottom Feature Band (divided by 1px #DFDED8 vertical hairlines) */}
-        <section className="border-t border-subtle bg-surface">
-          <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-subtle">
+        {/* Bottom 4-Column Feature Band (1px #DFDED8 internal dividers via gap-px) */}
+        <section className="w-full border-t border-b border-subtle bg-subtle">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-subtle">
             <Link
               href="/interview"
-              className="p-8 lg:p-10 space-y-2.5 block group hover:bg-page/50 transition-colors"
+              className="bg-surface hover:bg-[#FAF9F6] p-6 sm:p-8 lg:px-10 lg:py-10 flex flex-col justify-between gap-6 h-full transition-colors group"
             >
-              <div className="w-8 h-8 rounded border border-subtle bg-page flex items-center justify-center text-accent">
-                <Mic className="w-4 h-4" strokeWidth={1.5} />
+              <div className="space-y-3">
+                <div className="w-8 h-8 rounded border border-accent/25 bg-accent-tint flex items-center justify-center text-accent">
+                  <Mic className="w-4 h-4" strokeWidth={1.5} />
+                </div>
+                <h2 className="text-sm font-semibold text-primary group-hover:text-accent transition-colors">
+                  Mock Interviews
+                </h2>
+                <p className="text-sm text-secondary leading-relaxed">
+                  Pick one or multiple QA topics, set session length and
+                  difficulty, or target a saved job description. Answer by voice
+                  or text and review structured feedback, model answers, and key
+                  takeaways.
+                </p>
               </div>
-              <h2 className="text-sm font-semibold text-primary group-hover:text-accent transition-colors">
-                Voice &amp; Text Mock Interviews
-              </h2>
-              <p className="text-sm text-secondary leading-relaxed">
-                Answer realistic scenario prompts by voice or keyboard, handle
-                targeted follow-ups, and review covered vs. missed points.
-              </p>
+              <div className="mt-auto inline-flex items-center gap-1.5 text-xs font-medium text-accent">
+                <span>Open Mock Interviews</span>
+                <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
+              </div>
+            </Link>
+
+            <Link
+              href="/questions"
+              className="bg-surface hover:bg-[#FAF9F6] p-6 sm:p-8 lg:px-10 lg:py-10 flex flex-col justify-between gap-6 h-full transition-colors group"
+            >
+              <div className="space-y-3">
+                <div className="w-8 h-8 rounded border border-accent/25 bg-accent-tint flex items-center justify-center text-accent">
+                  <BookOpen className="w-4 h-4" strokeWidth={1.5} />
+                </div>
+                <h2 className="text-sm font-semibold text-primary group-hover:text-accent transition-colors">
+                  Q&amp;A Bank
+                </h2>
+                <p className="text-sm text-secondary leading-relaxed">
+                  Search and filter core and advanced interview questions across
+                  Selenium, Playwright, API testing, JMeter, SQL, and Manual QA.
+                  Generate cached model answers with code snippets on demand and
+                  bookmark favorites.
+                </p>
+              </div>
+              <div className="mt-auto inline-flex items-center gap-1.5 text-xs font-medium text-accent">
+                <span>Browse Q&amp;A Bank</span>
+                <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
+              </div>
             </Link>
 
             <Link
               href="/jd-analysis"
-              className="p-8 lg:p-10 space-y-2.5 block group hover:bg-page/50 transition-colors"
+              className="bg-surface hover:bg-[#FAF9F6] p-6 sm:p-8 lg:px-10 lg:py-10 flex flex-col justify-between gap-6 h-full transition-colors group"
             >
-              <div className="w-8 h-8 rounded border border-subtle bg-page flex items-center justify-center text-accent">
-                <Target className="w-4 h-4" strokeWidth={1.5} />
+              <div className="space-y-3">
+                <div className="w-8 h-8 rounded border border-accent/25 bg-accent-tint flex items-center justify-center text-accent">
+                  <Target className="w-4 h-4" strokeWidth={1.5} />
+                </div>
+                <h2 className="text-sm font-semibold text-primary group-hover:text-accent transition-colors">
+                  JD Analysis
+                </h2>
+                <p className="text-sm text-secondary leading-relaxed">
+                  Paste any QA or SDET job description to extract the core tech
+                  stack, role focus areas, and targeted interview questions.
+                  Save analyses locally to revisit anytime or launch a tailored
+                  mock interview.
+                </p>
               </div>
-              <h2 className="text-sm font-semibold text-primary group-hover:text-accent transition-colors">
-                JD-Targeted Prep
-              </h2>
-              <p className="text-sm text-secondary leading-relaxed">
-                Paste any QA or SDET job description to tailor practice sessions
-                around the exact frameworks and skills the role requires.
-              </p>
+              <div className="mt-auto inline-flex items-center gap-1.5 text-xs font-medium text-accent">
+                <span>Analyze a JD</span>
+                <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
+              </div>
             </Link>
 
             <Link
               href="/sandboxes"
-              className="p-8 lg:p-10 space-y-2.5 block group hover:bg-page/50 transition-colors"
+              className="bg-surface hover:bg-[#FAF9F6] p-6 sm:p-8 lg:px-10 lg:py-10 flex flex-col justify-between gap-6 h-full transition-colors group"
             >
-              <div className="w-8 h-8 rounded border border-subtle bg-page flex items-center justify-center text-accent">
-                <Terminal className="w-4 h-4" strokeWidth={1.5} />
+              <div className="space-y-3">
+                <div className="w-8 h-8 rounded border border-accent/25 bg-accent-tint flex items-center justify-center text-accent">
+                  <Terminal className="w-4 h-4" strokeWidth={1.5} />
+                </div>
+                <h2 className="text-sm font-semibold text-primary group-hover:text-accent transition-colors">
+                  Sandboxes
+                </h2>
+                <p className="text-sm text-secondary leading-relaxed">
+                  Practice hands-on in the browser with an interactive SQLite
+                  SQL Runner, Spot the Bug code reviews, and Manual Testing
+                  Drills. Generate fresh tasks on demand with hints, solutions,
+                  and structured feedback.
+                </p>
               </div>
-              <h2 className="text-sm font-semibold text-primary group-hover:text-accent transition-colors">
-                Interactive Sandboxes
-              </h2>
-              <p className="text-sm text-secondary leading-relaxed">
-                Run SQL JOIN queries in-browser, spot real automation bugs in
-                Selenium and Playwright code, and practice timed manual drills.
-              </p>
+              <div className="mt-auto inline-flex items-center gap-1.5 text-xs font-medium text-accent">
+                <span>Open Sandboxes</span>
+                <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
+              </div>
             </Link>
           </div>
         </section>
