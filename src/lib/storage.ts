@@ -1,10 +1,15 @@
+import type { JavaChallenge } from "@/lib/javaTypes";
 import type {
   Concept,
   ConceptProgress,
   JdWeights,
+  ManualDrill,
   ProgressMap,
   Rating,
+  SavedJdAnalysis,
   SessionConfig,
+  SqlChallenge,
+  StudyAnswer,
   TopicId,
   TopicReadiness,
 } from "@/types/schema";
@@ -14,6 +19,11 @@ export const PROGRESS_STORAGE_KEY = "qa_prep_progress_v1";
 export const SESSION_STORAGE_KEY = "qa_prep_session_v1";
 export const JD_STORAGE_KEY = "qa_prep_jd_v1";
 export const DYNAMIC_CONCEPTS_STORAGE_KEY = "qa_prep_dynamic_concepts_v1";
+export const STUDY_ANSWERS_STORAGE_KEY = "qa_study_answers_v1";
+export const STUDY_BOOKMARKS_STORAGE_KEY = "qa_study_bookmarks_v1";
+export const JD_ANALYSES_STORAGE_KEY = "qa_jd_analyses_v1";
+export const GENERATED_SANDBOXES_STORAGE_KEY = "qa_generated_sandboxes_v1";
+export const JAVA_GENERATED_STORAGE_KEY = "qw_java_generated_v1";
 
 const COOLDOWN_HOURS: Record<Rating, number> = {
   solid: 24 * 7, // 7 days
@@ -144,6 +154,216 @@ export function getAllConcepts(staticConcepts: Concept[]): Concept[] {
   return Array.from(byId.values());
 }
 
+export function loadStudyAnswers(): Record<string, StudyAnswer> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(STUDY_ANSWERS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return typeof parsed === "object" && parsed !== null
+      ? (parsed as Record<string, StudyAnswer>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveStudyAnswer(
+  conceptId: string,
+  answer: StudyAnswer
+): Record<string, StudyAnswer> {
+  const existing = loadStudyAnswers();
+  const next = { ...existing, [conceptId]: answer };
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(
+        STUDY_ANSWERS_STORAGE_KEY,
+        JSON.stringify(next)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+  return next;
+}
+
+export function loadStudyBookmarks(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(STUDY_BOOKMARKS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function toggleStudyBookmark(conceptId: string): string[] {
+  const current = loadStudyBookmarks();
+  const next = current.includes(conceptId)
+    ? current.filter((id) => id !== conceptId)
+    : [...current, conceptId];
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(
+        STUDY_BOOKMARKS_STORAGE_KEY,
+        JSON.stringify(next)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+  return next;
+}
+
+export function loadJdAnalyses(): SavedJdAnalysis[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(JD_ANALYSES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as SavedJdAnalysis[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveJdAnalysis(item: SavedJdAnalysis): SavedJdAnalysis[] {
+  const current = loadJdAnalyses().filter((x) => x.id !== item.id);
+  const next = [item, ...current].slice(0, 20);
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(
+        JD_ANALYSES_STORAGE_KEY,
+        JSON.stringify(next)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+  return next;
+}
+
+export function deleteJdAnalysis(id: string): SavedJdAnalysis[] {
+  const next = loadJdAnalyses().filter((x) => x.id !== id);
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(
+        JD_ANALYSES_STORAGE_KEY,
+        JSON.stringify(next)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+  return next;
+}
+
+export interface GeneratedSandboxesState {
+  sql: SqlChallenge[];
+  manual: ManualDrill[];
+}
+
+export function loadGeneratedSandboxes(): GeneratedSandboxesState {
+  if (typeof window === "undefined") return { sql: [], manual: [] };
+  try {
+    const raw = window.localStorage.getItem(GENERATED_SANDBOXES_STORAGE_KEY);
+    if (!raw) return { sql: [], manual: [] };
+    const parsed = JSON.parse(raw) as Partial<GeneratedSandboxesState>;
+    return {
+      sql: Array.isArray(parsed.sql) ? parsed.sql : [],
+      manual: Array.isArray(parsed.manual) ? parsed.manual : [],
+    };
+  } catch {
+    return { sql: [], manual: [] };
+  }
+}
+
+function saveGeneratedSandboxes(state: GeneratedSandboxesState): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      GENERATED_SANDBOXES_STORAGE_KEY,
+      JSON.stringify(state)
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function appendGeneratedSqlChallenge(
+  challenge: SqlChallenge
+): SqlChallenge[] {
+  const current = loadGeneratedSandboxes();
+  const nextSql = [
+    challenge,
+    ...current.sql.filter((c) => c.id !== challenge.id),
+  ];
+  saveGeneratedSandboxes({ ...current, sql: nextSql });
+  return nextSql;
+}
+
+export function appendGeneratedManualDrill(
+  drill: ManualDrill
+): ManualDrill[] {
+  const current = loadGeneratedSandboxes();
+  const nextManual = [
+    drill,
+    ...current.manual.filter((d) => d.id !== drill.id),
+  ];
+  saveGeneratedSandboxes({ ...current, manual: nextManual });
+  return nextManual;
+}
+
+export function clearGeneratedSandboxes(mode?: "sql" | "manual"): void {
+  if (typeof window === "undefined") return;
+  if (!mode) {
+    window.localStorage.removeItem(GENERATED_SANDBOXES_STORAGE_KEY);
+    return;
+  }
+  const current = loadGeneratedSandboxes();
+  saveGeneratedSandboxes({
+    sql: mode === "sql" ? [] : current.sql,
+    manual: mode === "manual" ? [] : current.manual,
+  });
+}
+
+export function loadGeneratedJavaChallenges(): JavaChallenge[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(JAVA_GENERATED_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as JavaChallenge[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function appendGeneratedJavaChallenge(
+  challenge: JavaChallenge
+): JavaChallenge[] {
+  const current = loadGeneratedJavaChallenges();
+  const next = [challenge, ...current.filter((c) => c.id !== challenge.id)];
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(
+        JAVA_GENERATED_STORAGE_KEY,
+        JSON.stringify(next)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+  return next;
+}
+
+export function clearGeneratedJavaChallenges(): void {
+  if (typeof window === "undefined") return;
+  window.localStorage.removeItem(JAVA_GENERATED_STORAGE_KEY);
+}
+
 export function saveSessionConfig(config: SessionConfig): void {
   if (typeof window === "undefined") return;
   try {
@@ -156,8 +376,12 @@ export function saveSessionConfig(config: SessionConfig): void {
 export function loadSessionConfig(): SessionConfig {
   const fallback: SessionConfig = {
     topicFilter: "all",
+    selectedTopics: [],
+    difficulty: "mixed",
     count: 5,
     mode: "standard",
+    selectedJdId: null,
+    jdContext: null,
     jdWeights: null,
     jdSummary: null,
   };
@@ -168,8 +392,21 @@ export function loadSessionConfig(): SessionConfig {
     const parsed = JSON.parse(raw) as Partial<SessionConfig>;
     return {
       topicFilter: parsed.topicFilter ?? "all",
+      selectedTopics: Array.isArray(parsed.selectedTopics)
+        ? parsed.selectedTopics
+        : parsed.topicFilter && parsed.topicFilter !== "all"
+        ? [parsed.topicFilter]
+        : [],
+      difficulty:
+        parsed.difficulty === "mixed" ||
+        parsed.difficulty === "core" ||
+        parsed.difficulty === "advanced"
+          ? parsed.difficulty
+          : "mixed",
       count: parsed.count === 3 || parsed.count === 5 || parsed.count === 10 ? parsed.count : 5,
       mode: parsed.mode === "standard" || parsed.mode === "rapid" || parsed.mode === "jd" ? parsed.mode : "standard",
+      selectedJdId: parsed.selectedJdId ?? null,
+      jdContext: parsed.jdContext ?? null,
       jdWeights: parsed.jdWeights ?? null,
       jdSummary: parsed.jdSummary ?? null,
     };

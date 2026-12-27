@@ -175,13 +175,33 @@ export function selectSessionConcepts(
 ): Concept[] {
   const nowMs = now.getTime();
 
+  // Multi-topic support (empty selectedTopics means All Topics)
   let pool =
-    config.topicFilter === "all"
-      ? allConcepts
-      : allConcepts.filter((c) => c.topic === config.topicFilter);
+    config.selectedTopics && config.selectedTopics.length > 0
+      ? allConcepts.filter((c) => config.selectedTopics.includes(c.topic))
+      : config.topicFilter && config.topicFilter !== "all"
+      ? allConcepts.filter((c) => c.topic === config.topicFilter)
+      : allConcepts;
 
   if (pool.length === 0) {
     pool = allConcepts;
+  }
+
+  // Difficulty filtering with safe fallback if pool is smaller than requested count
+  if (config.difficulty === "core") {
+    const coreDiffPool = pool.filter(
+      (c) => c.difficulty === "easy" || c.is_core
+    );
+    if (coreDiffPool.length >= config.count) {
+      pool = coreDiffPool;
+    }
+  } else if (config.difficulty === "advanced") {
+    const advPool = pool.filter(
+      (c) => c.difficulty === "hard" || c.difficulty === "medium"
+    );
+    if (advPool.length >= config.count) {
+      pool = advPool;
+    }
   }
 
   // Rapid 2-min revision prioritizes core concepts first if available
@@ -192,7 +212,37 @@ export function selectSessionConcepts(
     }
   }
 
-  // JD-targeted mode: filter and weight proportionally to JD topics
+  // JD-targeted mode using saved JD context keywords
+  if (config.mode === "jd" && config.jdContext) {
+    const keywords = [
+      ...config.jdContext.core_skills,
+      ...config.jdContext.tools_and_stack,
+      ...config.jdContext.focus_areas,
+    ]
+      .map((k) => k.toLowerCase())
+      .filter(Boolean);
+
+    if (keywords.length > 0) {
+      const scored = pool.map((c) => {
+        const hay = `${c.topic} ${c.subtopic} ${c.title} ${c.key_points.join(" ")}`.toLowerCase();
+        let score = 0;
+        for (const kw of keywords) {
+          if (hay.includes(kw)) score += 1;
+        }
+        return { concept: c, score };
+      });
+      const matched = scored
+        .filter((s) => s.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .map((s) => s.concept);
+
+      if (matched.length >= config.count) {
+        return selectWith404020(matched, progress, config.count, nowMs);
+      }
+    }
+  }
+
+  // Fallback JD-targeted mode using topic weights
   if (config.mode === "jd" && config.jdWeights) {
     const quotas = allocateTopicQuotas(config.jdWeights, pool, config.count);
     if (quotas.size > 0) {

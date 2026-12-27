@@ -1,0 +1,843 @@
+[
+  {
+    "id": "java-code-reverse-string",
+    "type": "coding",
+    "title": "Reverse a String (Without StringBuilder.reverse())",
+    "difficulty": "Core",
+    "category": "Strings",
+    "scenario": "Implement a method that reverses the characters of a given string manually without calling StringBuilder.reverse().",
+    "constraints": [
+      "Input string length is 0 to 1000 characters.",
+      "Preserve spaces and case sensitivity."
+    ],
+    "methodSignature": "public static String reverse(String s)",
+    "starterCode": "public class Solution {\n    public static String reverse(String s) {\n        // Write your code here\n        return \"\";\n    }\n}",
+    "mainHarness": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.hasNextLine() ? sc.nextLine() : \"\";\n        System.out.println(Solution.reverse(s));\n    }\n}",
+    "tests": [
+      { "label": "Sample 1", "input": "selenium\n", "expected_output": "muineles" },
+      { "label": "Sample 2", "input": "QA Lab\n", "expected_output": "baL AQ" },
+      { "label": "Sample 3", "input": "a\n", "expected_output": "a" },
+      { "label": "Empty String", "input": "\n", "expected_output": "", "hidden": true }
+    ],
+    "hint": "Convert the string to a char[] and swap characters from both ends using two pointers (left and right), or iterate backwards appending to a StringBuilder.",
+    "referenceSolution": "public class Solution {\n    public static String reverse(String s) {\n        char[] chars = s.toCharArray();\n        int left = 0, right = chars.length - 1;\n        while (left < right) {\n            char tmp = chars[left];\n            chars[left] = chars[right];\n            chars[right] = tmp;\n            left++;\n            right--;\n        }\n        return new String(chars);\n    }\n}"
+  },
+  {
+    "id": "java-code-palindrome",
+    "type": "coding",
+    "title": "Palindrome Check",
+    "difficulty": "Core",
+    "category": "Strings",
+    "scenario": "Determine whether a given string reads the same forward and backward (ignoring case and non-alphanumeric characters).",
+    "constraints": [
+      "Return true if palindrome, false otherwise.",
+      "Ignore spaces, punctuation, and letter casing."
+    ],
+    "methodSignature": "public static boolean isPalindrome(String s)",
+    "starterCode": "public class Solution {\n    public static boolean isPalindrome(String s) {\n        // Write your code here\n        return false;\n    }\n}",
+    "mainHarness": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.hasNextLine() ? sc.nextLine() : \"\";\n        System.out.println(Solution.isPalindrome(s));\n    }\n}",
+    "tests": [
+      { "label": "Sample 1", "input": "Racecar\n", "expected_output": "true" },
+      { "label": "Sample 2", "input": "A man, a plan, a canal: Panama\n", "expected_output": "true" },
+      { "label": "Sample 3", "input": "playwright\n", "expected_output": "false" },
+      { "label": "Single Char", "input": "z\n", "expected_output": "true", "hidden": true }
+    ],
+    "hint": "Use two pointers (left and right), skipping characters where !Character.isLetterOrDigit(c), and compare Character.toLowerCase().",
+    "referenceSolution": "public class Solution {\n    public static boolean isPalindrome(String s) {\n        int left = 0, right = s.length() - 1;\n        while (left < right) {\n            while (left < right && !Character.isLetterOrDigit(s.charAt(left))) left++;\n            while (left < right && !Character.isLetterOrDigit(s.charAt(right))) right--;\n            if (Character.toLowerCase(s.charAt(left)) != Character.toLowerCase(s.charAt(right))) {\n                return false;\n            }\n            left++;\n            right--;\n        }\n        return true;\n    }\n}"
+  },
+  {
+    "id": "java-code-anagram",
+    "type": "coding",
+    "title": "Anagram Check",
+    "difficulty": "Core",
+    "category": "Strings",
+    "scenario": "Given two lowercase strings a and b, return true if they are anagrams of each other and false otherwise.",
+    "constraints": [
+      "Strings contain lowercase English letters a-z.",
+      "Aim for O(n) time without sorting if possible."
+    ],
+    "methodSignature": "public static boolean isAnagram(String a, String b)",
+    "starterCode": "public class Solution {\n    public static boolean isAnagram(String a, String b) {\n        // Write your code here\n        return false;\n    }\n}",
+    "mainHarness": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String a = sc.next();\n        String b = sc.next();\n        System.out.println(Solution.isAnagram(a, b));\n    }\n}",
+    "tests": [
+      { "label": "Sample 1", "input": "listen silent\n", "expected_output": "true" },
+      { "label": "Sample 2", "input": "rat car\n", "expected_output": "false" },
+      { "label": "Sample 3", "input": "aabb bbaa\n", "expected_output": "true" },
+      { "label": "Different Lengths", "input": "abc ab\n", "expected_output": "false", "hidden": true }
+    ],
+    "hint": "Check if a.length() != b.length() first, then use an int[26] frequency array incrementing for a and decrementing for b.",
+    "referenceSolution": "public class Solution {\n    public static boolean isAnagram(String a, String b) {\n        if (a.length() != b.length()) return false;\n        int[] counts = new int[26];\n        for (int i = 0; i < a.length(); i++) {\n            counts[a.charAt(i) - 'a']++;\n            counts[b.charAt(i) - 'a']--;\n        }\n        for (int c : counts) {\n            if (c != 0) return false;\n        }\n        return true;\n    }\n}"
+  },
+  {
+    "id": "java-code-first-non-repeated",
+    "type": "coding",
+    "title": "First Non-Repeated Character in a String",
+    "difficulty": "Intermediate",
+    "category": "Strings",
+    "scenario": "Find the first character in a string that appears only once. Return '_' if every character repeats.",
+    "constraints": [
+      "Case-sensitive matching.",
+      "Preserve original left-to-right order."
+    ],
+    "methodSignature": "public static char firstUniqueChar(String s)",
+    "starterCode": "import java.util.*;\n\npublic class Solution {\n    public static char firstUniqueChar(String s) {\n        // Write your code here\n        return '_';\n    }\n}",
+    "mainHarness": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.hasNextLine() ? sc.nextLine() : \"\";\n        System.out.println(Solution.firstUniqueChar(s));\n    }\n}",
+    "tests": [
+      { "label": "Sample 1", "input": "swiss\n", "expected_output": "w" },
+      { "label": "Sample 2", "input": "aabbcc\n", "expected_output": "_" },
+      { "label": "Sample 3", "input": "automation\n", "expected_output": "u" },
+      { "label": "Single Char", "input": "x\n", "expected_output": "x", "hidden": true }
+    ],
+    "hint": "Use a LinkedHashMap<Character, Integer> (or two passes with a HashMap) to count frequencies and then pick the first character with count 1.",
+    "referenceSolution": "import java.util.*;\n\npublic class Solution {\n    public static char firstUniqueChar(String s) {\n        Map<Character, Integer> freq = new LinkedHashMap<>();\n        for (int i = 0; i < s.length(); i++) {\n            char c = s.charAt(i);\n            freq.put(c, freq.getOrDefault(c, 0) + 1);\n        }\n        for (Map.Entry<Character, Integer> entry : freq.entrySet()) {\n            if (entry.getValue() == 1) return entry.getKey();\n        }\n        return '_';\n    }\n}"
+  },
+  {
+    "id": "java-code-char-frequency",
+    "type": "coding",
+    "title": "Character Frequency in a String",
+    "difficulty": "Core",
+    "category": "Strings",
+    "scenario": "Count the frequency of each non-space character in a string and return them as 'char:count' pairs separated by spaces in first-appearance order.",
+    "constraints": [
+      "Ignore space characters (' ').",
+      "Preserve first-appearance order."
+    ],
+    "methodSignature": "public static String charFrequency(String s)",
+    "starterCode": "import java.util.*;\n\npublic class Solution {\n    public static String charFrequency(String s) {\n        // Write your code here\n        return \"\";\n    }\n}",
+    "mainHarness": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.hasNextLine() ? sc.nextLine() : \"\";\n        System.out.println(Solution.charFrequency(s));\n    }\n}",
+    "tests": [
+      { "label": "Sample 1", "input": "banana\n", "expected_output": "b:1 a:3 n:2" },
+      { "label": "Sample 2", "input": "qa app\n", "expected_output": "q:1 a:2 p:2" },
+      { "label": "Sample 3", "input": "zzz\n", "expected_output": "z:3" },
+      { "label": "Single", "input": "k\n", "expected_output": "k:1", "hidden": true }
+    ],
+    "hint": "Store counts in a LinkedHashMap<Character, Integer>, skipping ' ', then build the output with StringBuilder.",
+    "referenceSolution": "import java.util.*;\n\npublic class Solution {\n    public static String charFrequency(String s) {\n        Map<Character, Integer> counts = new LinkedHashMap<>();\n        for (int i = 0; i < s.length(); i++) {\n            char c = s.charAt(i);\n            if (c == ' ') continue;\n            counts.put(c, counts.getOrDefault(c, 0) + 1);\n        }\n        StringBuilder sb = new StringBuilder();\n        for (Map.Entry<Character, Integer> e : counts.entrySet()) {\n            if (sb.length() > 0) sb.append(' ');\n            sb.append(e.getKey()).append(':').append(e.getValue());\n        }\n        return sb.toString();\n    }\n}"
+  },
+  {
+    "id": "java-code-remove-dup-chars",
+    "type": "coding",
+    "title": "Remove Duplicates from a String (Preserving Order)",
+    "difficulty": "Core",
+    "category": "Strings",
+    "scenario": "Remove duplicate characters from a string while keeping the first occurrence of each character in its original order.",
+    "constraints": [
+      "Preserve case sensitivity.",
+      "Do not sort the characters."
+    ],
+    "methodSignature": "public static String removeDuplicates(String s)",
+    "starterCode": "import java.util.*;\n\npublic class Solution {\n    public static String removeDuplicates(String s) {\n        // Write your code here\n        return \"\";\n    }\n}",
+    "mainHarness": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.hasNextLine() ? sc.nextLine() : \"\";\n        System.out.println(Solution.removeDuplicates(s));\n    }\n}",
+    "tests": [
+      { "label": "Sample 1", "input": "programming\n", "expected_output": "progamin" },
+      { "label": "Sample 2", "input": "aabbcc\n", "expected_output": "abc" },
+      { "label": "Sample 3", "input": "Selenium\n", "expected_output": "Selnium" },
+      { "label": "Empty", "input": "\n", "expected_output": "", "hidden": true }
+    ],
+    "hint": "Track seen characters with a HashSet<Character> and append unseen characters to a StringBuilder.",
+    "referenceSolution": "import java.util.*;\n\npublic class Solution {\n    public static String removeDuplicates(String s) {\n        Set<Character> seen = new HashSet<>();\n        StringBuilder sb = new StringBuilder();\n        for (int i = 0; i < s.length(); i++) {\n            char c = s.charAt(i);\n            if (seen.add(c)) {\n                sb.append(c);\n            }\n        }\n        return sb.toString();\n    }\n}"
+  },
+  {
+    "id": "java-code-reverse-words",
+    "type": "coding",
+    "title": "Reverse Words in a Sentence",
+    "difficulty": "Core",
+    "category": "Strings",
+    "scenario": "Reverse the order of words in a sentence, collapsing any extra leading, trailing, or middle spaces to a single space.",
+    "constraints": [
+      "Return words separated by a single space.",
+      "Do not reverse the characters inside each word."
+    ],
+    "methodSignature": "public static String reverseWords(String s)",
+    "starterCode": "public class Solution {\n    public static String reverseWords(String s) {\n        // Write your code here\n        return \"\";\n    }\n}",
+    "mainHarness": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.hasNextLine() ? sc.nextLine() : \"\";\n        System.out.println(Solution.reverseWords(s));\n    }\n}",
+    "tests": [
+      { "label": "Sample 1", "input": "hello world qa\n", "expected_output": "qa world hello" },
+      { "label": "Sample 2", "input": "  java   test  runner \n", "expected_output": "runner test java" },
+      { "label": "Sample 3", "input": "single\n", "expected_output": "single" },
+      { "label": "Two Words", "input": "api rest\n", "expected_output": "rest api", "hidden": true }
+    ],
+    "hint": "Use s.trim().split(\"\\\\s+\") and iterate backwards from the last word to index 0.",
+    "referenceSolution": "public class Solution {\n    public static String reverseWords(String s) {\n        String trimmed = s.trim();\n        if (trimmed.isEmpty()) return \"\";\n        String[] words = trimmed.split(\"\\\\s+\");\n        StringBuilder sb = new StringBuilder();\n        for (int i = words.length - 1; i >= 0; i--) {\n            if (sb.length() > 0) sb.append(' ');\n            sb.append(words[i]);\n        }\n        return sb.toString();\n    }\n}"
+  },
+  {
+    "id": "java-code-find-duplicates-array",
+    "type": "coding",
+    "title": "Find Duplicates in an Array",
+    "difficulty": "Core",
+    "category": "Arrays",
+    "scenario": "Given an integer array, return all duplicate elements in ascending order without repeating any duplicate in the output.",
+    "constraints": [
+      "Return an empty list if there are no duplicates.",
+      "Each duplicate value should appear once in the returned list."
+    ],
+    "methodSignature": "public static List<Integer> findDuplicates(int[] nums)",
+    "starterCode": "import java.util.*;\n\npublic class Solution {\n    public static List<Integer> findDuplicates(int[] nums) {\n        // Write your code here\n        return new ArrayList<>();\n    }\n}",
+    "mainHarness": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] nums = new int[n];\n        for (int i = 0; i < n; i++) nums[i] = sc.nextInt();\n        List<Integer> res = Solution.findDuplicates(nums);\n        StringBuilder sb = new StringBuilder();\n        for (int i = 0; i < res.size(); i++) {\n            if (i > 0) sb.append(' ');\n            sb.append(res.get(i));\n        }\n        System.out.println(sb.toString());\n    }\n}",
+    "tests": [
+      { "label": "Sample 1", "input": "6\n4 2 7 2 4 9\n", "expected_output": "2 4" },
+      { "label": "Sample 2", "input": "4\n1 2 3 4\n", "expected_output": "" },
+      { "label": "Sample 3", "input": "5\n5 5 5 1 1\n", "expected_output": "1 5" },
+      { "label": "Negative Values", "input": "4\n-1 3 -1 0\n", "expected_output": "-1", "hidden": true }
+    ],
+    "hint": "Use a HashSet<Integer> for seen numbers and a TreeSet<Integer> for duplicates so results are automatically deduplicated and sorted.",
+    "referenceSolution": "import java.util.*;\n\npublic class Solution {\n    public static List<Integer> findDuplicates(int[] nums) {\n        Set<Integer> seen = new HashSet<>();\n        Set<Integer> dups = new TreeSet<>();\n        for (int num : nums) {\n            if (!seen.add(num)) {\n                dups.add(num);\n            }\n        }\n        return new ArrayList<>(dups);\n    }\n}"
+  },
+  {
+    "id": "java-code-missing-number",
+    "type": "coding",
+    "title": "Missing Number in 1..N Array",
+    "difficulty": "Core",
+    "category": "Arrays",
+    "scenario": "An array of length N - 1 contains distinct integers from 1 to N with one number missing. Find and return the missing number.",
+    "constraints": [
+      "1 <= N <= 100000.",
+      "Avoid integer overflow when computing the expected sum."
+    ],
+    "methodSignature": "public static int missingNumber(int[] nums)",
+    "starterCode": "public class Solution {\n    public static int missingNumber(int[] nums) {\n        // Write your code here\n        return 0;\n    }\n}",
+    "mainHarness": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int len = sc.nextInt();\n        int[] nums = new int[len];\n        for (int i = 0; i < len; i++) nums[i] = sc.nextInt();\n        System.out.println(Solution.missingNumber(nums));\n    }\n}",
+    "tests": [
+      { "label": "Sample 1", "input": "4\n1 2 4 5\n", "expected_output": "3" },
+      { "label": "Sample 2", "input": "3\n2 3 4\n", "expected_output": "1" },
+      { "label": "Sample 3", "input": "1\n1\n", "expected_output": "2" },
+      { "label": "Missing Last", "input": "5\n1 2 3 4 5\n", "expected_output": "6", "hidden": true }
+    ],
+    "hint": "Let n = nums.length + 1. Compute expected sum as (long) n * (n + 1) / 2 and subtract the sum of nums.",
+    "referenceSolution": "public class Solution {\n    public static int missingNumber(int[] nums) {\n        long n = nums.length + 1L;\n        long expected = n * (n + 1) / 2;\n        long actual = 0;\n        for (int num : nums) {\n            actual += num;\n        }\n        return (int) (expected - actual);\n    }\n}"
+  },
+  {
+    "id": "java-code-second-largest",
+    "type": "coding",
+    "title": "Second Largest Number in an Array",
+    "difficulty": "Core",
+    "category": "Arrays",
+    "scenario": "Find the second largest distinct integer in an array in a single pass. Return Integer.MIN_VALUE if fewer than 2 distinct values exist.",
+    "constraints": [
+      "Handle duplicate maximum values properly (e.g., [10, 10, 5] -> 5).",
+      "Single O(n) pass without sorting."
+    ],
+    "methodSignature": "public static int secondLargest(int[] nums)",
+    "starterCode": "public class Solution {\n    public static int secondLargest(int[] nums) {\n        // Write your code here\n        return Integer.MIN_VALUE;\n    }\n}",
+    "mainHarness": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] nums = new int[n];\n        for (int i = 0; i < n; i++) nums[i] = sc.nextInt();\n        System.out.println(Solution.secondLargest(nums));\n    }\n}",
+    "tests": [
+      { "label": "Sample 1", "input": "5\n12 35 1 10 34\n", "expected_output": "34" },
+      { "label": "Sample 2", "input": "4\n10 10 5 2\n", "expected_output": "5" },
+      { "label": "Sample 3", "input": "3\n7 7 7\n", "expected_output": "-2147483648" },
+      { "label": "Negatives", "input": "4\n-10 -3 -5 -1\n", "expected_output": "-3", "hidden": true }
+    ],
+    "hint": "Track first and second initialized to Integer.MIN_VALUE. Update second when num > first, or when num > second && num < first.",
+    "referenceSolution": "public class Solution {\n    public static int secondLargest(int[] nums) {\n        int first = Integer.MIN_VALUE;\n        int second = Integer.MIN_VALUE;\n        for (int num : nums) {\n            if (num > first) {\n                second = first;\n                first = num;\n            } else if (num > second && num < first) {\n                second = num;\n            }\n        }\n        return second;\n    }\n}"
+  },
+  {
+    "id": "java-code-prime-check",
+    "type": "coding",
+    "title": "Prime Number Check",
+    "difficulty": "Core",
+    "category": "Numbers",
+    "scenario": "Return true if the given integer n is a prime number, and false otherwise.",
+    "constraints": [
+      "Numbers <= 1 are not prime.",
+      "Check divisors only up to sqrt(n)."
+    ],
+    "methodSignature": "public static boolean isPrime(int n)",
+    "starterCode": "public class Solution {\n    public static boolean isPrime(int n) {\n        // Write your code here\n        return false;\n    }\n}",
+    "mainHarness": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        System.out.println(Solution.isPrime(n));\n    }\n}",
+    "tests": [
+      { "label": "Sample 1", "input": "17\n", "expected_output": "true" },
+      { "label": "Sample 2", "input": "1\n", "expected_output": "false" },
+      { "label": "Sample 3", "input": "25\n", "expected_output": "false" },
+      { "label": "Two", "input": "2\n", "expected_output": "true", "hidden": true }
+    ],
+    "hint": "Return false for n <= 1. Loop i from 2 while i * i <= n and check n % i == 0.",
+    "referenceSolution": "public class Solution {\n    public static boolean isPrime(int n) {\n        if (n <= 1) return false;\n        for (int i = 2; (long) i * i <= n; i++) {\n            if (n % i == 0) return false;\n        }\n        return true;\n    }\n}"
+  },
+  {
+    "id": "java-code-fibonacci",
+    "type": "coding",
+    "title": "Fibonacci Series (First N Terms)",
+    "difficulty": "Core",
+    "category": "Numbers",
+    "scenario": "Generate the first n Fibonacci numbers starting with 0 and 1, returned as a space-separated string.",
+    "constraints": [
+      "0 <= n <= 45.",
+      "Return empty string if n <= 0."
+    ],
+    "methodSignature": "public static String fibonacci(int n)",
+    "starterCode": "public class Solution {\n    public static String fibonacci(int n) {\n        // Write your code here\n        return \"\";\n    }\n}",
+    "mainHarness": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        System.out.println(Solution.fibonacci(n));\n    }\n}",
+    "tests": [
+      { "label": "Sample 1", "input": "7\n", "expected_output": "0 1 1 2 3 5 8" },
+      { "label": "Sample 2", "input": "1\n", "expected_output": "0" },
+      { "label": "Sample 3", "input": "2\n", "expected_output": "0 1" },
+      { "label": "Zero", "input": "0\n", "expected_output": "", "hidden": true }
+    ],
+    "hint": "Use iterative variables a = 0, b = 1 and append a to a StringBuilder for n iterations.",
+    "referenceSolution": "public class Solution {\n    public static String fibonacci(int n) {\n        if (n <= 0) return \"\";\n        StringBuilder sb = new StringBuilder();\n        long a = 0, b = 1;\n        for (int i = 0; i < n; i++) {\n            if (i > 0) sb.append(' ');\n            sb.append(a);\n            long next = a + b;\n            a = b;\n            b = next;\n        }\n        return sb.toString();\n    }\n}"
+  },
+  {
+    "id": "java-code-factorial",
+    "type": "coding",
+    "title": "Factorial",
+    "difficulty": "Core",
+    "category": "Numbers",
+    "scenario": "Compute n! (n factorial) iteratively as a long.",
+    "constraints": [
+      "0 <= n <= 20.",
+      "0! equals 1."
+    ],
+    "methodSignature": "public static long factorial(int n)",
+    "starterCode": "public class Solution {\n    public static long factorial(int n) {\n        // Write your code here\n        return 1L;\n    }\n}",
+    "mainHarness": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        System.out.println(Solution.factorial(n));\n    }\n}",
+    "tests": [
+      { "label": "Sample 1", "input": "5\n", "expected_output": "120" },
+      { "label": "Sample 2", "input": "0\n", "expected_output": "1" },
+      { "label": "Sample 3", "input": "10\n", "expected_output": "3628800" },
+      { "label": "Large", "input": "15\n", "expected_output": "1307674368000", "hidden": true }
+    ],
+    "hint": "Initialize long result = 1L and multiply by i from 2 to n.",
+    "referenceSolution": "public class Solution {\n    public static long factorial(int n) {\n        long result = 1L;\n        for (int i = 2; i <= n; i++) {\n            result *= i;\n        }\n        return result;\n    }\n}"
+  },
+  {
+    "id": "java-code-bubble-sort",
+    "type": "coding",
+    "title": "Bubble Sort",
+    "difficulty": "Core",
+    "category": "Sorting & Searching",
+    "scenario": "Sort an integer array in ascending order using Bubble Sort with early termination if no swaps occur in a pass.",
+    "constraints": [
+      "Sort the array in-place and return it.",
+      "Include the swapped boolean optimization."
+    ],
+    "methodSignature": "public static int[] bubbleSort(int[] nums)",
+    "starterCode": "public class Solution {\n    public static int[] bubbleSort(int[] nums) {\n        // Write your code here\n        return nums;\n    }\n}",
+    "mainHarness": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] nums = new int[n];\n        for (int i = 0; i < n; i++) nums[i] = sc.nextInt();\n        int[] res = Solution.bubbleSort(nums);\n        StringBuilder sb = new StringBuilder();\n        for (int i = 0; i < res.length; i++) {\n            if (i > 0) sb.append(' ');\n            sb.append(res[i]);\n        }\n        System.out.println(sb.toString());\n    }\n}",
+    "tests": [
+      { "label": "Sample 1", "input": "5\n5 1 4 2 8\n", "expected_output": "1 2 4 5 8" },
+      { "label": "Sample 2", "input": "4\n1 2 3 4\n", "expected_output": "1 2 3 4" },
+      { "label": "Sample 3", "input": "3\n-3 0 -5\n", "expected_output": "-5 -3 0" },
+      { "label": "Single", "input": "1\n42\n", "expected_output": "42", "hidden": true }
+    ],
+    "hint": "Use an outer loop i from 0 to n - 2 and inner loop j from 0 to n - 2 - i, swapping adjacent out-of-order elements.",
+    "referenceSolution": "public class Solution {\n    public static int[] bubbleSort(int[] nums) {\n        int n = nums.length;\n        for (int i = 0; i < n - 1; i++) {\n            boolean swapped = false;\n            for (int j = 0; j < n - 1 - i; j++) {\n                if (nums[j] > nums[j + 1]) {\n                    int tmp = nums[j];\n                    nums[j] = nums[j + 1];\n                    nums[j + 1] = tmp;\n                    swapped = true;\n                }\n            }\n            if (!swapped) break;\n        }\n        return nums;\n    }\n}"
+  },
+  {
+    "id": "java-code-binary-search",
+    "type": "coding",
+    "title": "Binary Search",
+    "difficulty": "Core",
+    "category": "Sorting & Searching",
+    "scenario": "Given a sorted integer array in ascending order and a target value, return the index of target or -1 if not found.",
+    "constraints": [
+      "Must run in O(log n) time.",
+      "Avoid (low + high) / 2 overflow using low + (high - low) / 2."
+    ],
+    "methodSignature": "public static int binarySearch(int[] nums, int target)",
+    "starterCode": "public class Solution {\n    public static int binarySearch(int[] nums, int target) {\n        // Write your code here\n        return -1;\n    }\n}",
+    "mainHarness": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] nums = new int[n];\n        for (int i = 0; i < n; i++) nums[i] = sc.nextInt();\n        int target = sc.nextInt();\n        System.out.println(Solution.binarySearch(nums, target));\n    }\n}",
+    "tests": [
+      { "label": "Sample 1", "input": "5\n1 3 5 7 9\n7\n", "expected_output": "3" },
+      { "label": "Sample 2", "input": "5\n1 3 5 7 9\n4\n", "expected_output": "-1" },
+      { "label": "Sample 3", "input": "1\n10\n10\n", "expected_output": "0" },
+      { "label": "Empty", "input": "0\n5\n", "expected_output": "-1", "hidden": true }
+    ],
+    "hint": "Maintain low = 0 and high = nums.length - 1 while low <= high.",
+    "referenceSolution": "public class Solution {\n    public static int binarySearch(int[] nums, int target) {\n        int low = 0, high = nums.length - 1;\n        while (low <= high) {\n            int mid = low + (high - low) / 2;\n            if (nums[mid] == target) return mid;\n            if (nums[mid] < target) low = mid + 1;\n            else high = mid - 1;\n        }\n        return -1;\n    }\n}"
+  },
+  {
+    "id": "java-code-linear-search",
+    "type": "coding",
+    "title": "Linear Search",
+    "difficulty": "Core",
+    "category": "Sorting & Searching",
+    "scenario": "Search an unsorted integer array sequentially and return the first index matching target, or -1 if absent.",
+    "constraints": [
+      "Return the first matching index.",
+      "Return -1 when target is not present."
+    ],
+    "methodSignature": "public static int linearSearch(int[] nums, int target)",
+    "starterCode": "public class Solution {\n    public static int linearSearch(int[] nums, int target) {\n        // Write your code here\n        return -1;\n    }\n}",
+    "mainHarness": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] nums = new int[n];\n        for (int i = 0; i < n; i++) nums[i] = sc.nextInt();\n        int target = sc.nextInt();\n        System.out.println(Solution.linearSearch(nums, target));\n    }\n}",
+    "tests": [
+      { "label": "Sample 1", "input": "5\n9 2 7 2 5\n2\n", "expected_output": "1" },
+      { "label": "Sample 2", "input": "4\n10 20 30 40\n25\n", "expected_output": "-1" },
+      { "label": "Sample 3", "input": "3\n4 8 15\n15\n", "expected_output": "2" },
+      { "label": "Empty", "input": "0\n1\n", "expected_output": "-1", "hidden": true }
+    ],
+    "hint": "Iterate i from 0 to nums.length - 1 and return i immediately when nums[i] == target.",
+    "referenceSolution": "public class Solution {\n    public static int linearSearch(int[] nums, int target) {\n        for (int i = 0; i < nums.length; i++) {\n            if (nums[i] == target) return i;\n        }\n        return -1;\n    }\n}"
+  },
+  {
+    "id": "java-code-swap-no-temp",
+    "type": "coding",
+    "title": "Swap Two Numbers Without a Temp Variable",
+    "difficulty": "Core",
+    "category": "Numbers",
+    "scenario": "Swap two integers a and b without using a third temporary variable and return them as \"a b\".",
+    "constraints": [
+      "Do not declare a third variable.",
+      "Works for negative and positive integers."
+    ],
+    "methodSignature": "public static String swap(int a, int b)",
+    "starterCode": "public class Solution {\n    public static String swap(int a, int b) {\n        // Swap a and b without a temp variable\n        return a + \" \" + b;\n    }\n}",
+    "mainHarness": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int a = sc.nextInt();\n        int b = sc.nextInt();\n        System.out.println(Solution.swap(a, b));\n    }\n}",
+    "tests": [
+      { "label": "Sample 1", "input": "5 12\n", "expected_output": "12 5" },
+      { "label": "Sample 2", "input": "-3 8\n", "expected_output": "8 -3" },
+      { "label": "Sample 3", "input": "0 0\n", "expected_output": "0 0" },
+      { "label": "Large", "input": "100000 999999\n", "expected_output": "999999 100000", "hidden": true }
+    ],
+    "hint": "Use bitwise XOR: a = a ^ b; b = a ^ b; a = a ^ b; (safe against arithmetic overflow).",
+    "referenceSolution": "public class Solution {\n    public static String swap(int a, int b) {\n        a = a ^ b;\n        b = a ^ b;\n        a = a ^ b;\n        return a + \" \" + b;\n    }\n}"
+  },
+  {
+    "id": "java-code-armstrong",
+    "type": "coding",
+    "title": "Armstrong Number Check",
+    "difficulty": "Core",
+    "category": "Numbers",
+    "scenario": "Return true if n is an Armstrong number (sum of each digit raised to the power of the total digit count equals n).",
+    "constraints": [
+      "n >= 0.",
+      "Works for any digit count (e.g., 153 = 1^3 + 5^3 + 3^3, 9474 = 9^4 + 4^4 + 7^4 + 4^4)."
+    ],
+    "methodSignature": "public static boolean isArmstrong(int n)",
+    "starterCode": "public class Solution {\n    public static boolean isArmstrong(int n) {\n        // Write your code here\n        return false;\n    }\n}",
+    "mainHarness": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        System.out.println(Solution.isArmstrong(n));\n    }\n}",
+    "tests": [
+      { "label": "Sample 1", "input": "153\n", "expected_output": "true" },
+      { "label": "Sample 2", "input": "9474\n", "expected_output": "true" },
+      { "label": "Sample 3", "input": "123\n", "expected_output": "false" },
+      { "label": "Single Digit", "input": "7\n", "expected_output": "true", "hidden": true }
+    ],
+    "hint": "Count the digits first, then extract digits with % 10 and / 10, summing Math.pow(digit, digits).",
+    "referenceSolution": "public class Solution {\n    public static boolean isArmstrong(int n) {\n        if (n < 0) return false;\n        int digits = String.valueOf(n).length();\n        int temp = n;\n        long sum = 0;\n        while (temp > 0) {\n            int d = temp % 10;\n            sum += (long) Math.pow(d, digits);\n            temp /= 10;\n        }\n        return sum == n;\n    }\n}"
+  },
+  {
+    "id": "java-code-move-zeros",
+    "type": "coding",
+    "title": "Move Zeros to the End",
+    "difficulty": "Intermediate",
+    "category": "Arrays",
+    "scenario": "Move all 0s in an integer array to the end while preserving the relative order of all non-zero elements.",
+    "constraints": [
+      "Modify the array in-place and return it.",
+      "O(n) time and O(1) extra space."
+    ],
+    "methodSignature": "public static int[] moveZeros(int[] nums)",
+    "starterCode": "public class Solution {\n    public static int[] moveZeros(int[] nums) {\n        // Write your code here\n        return nums;\n    }\n}",
+    "mainHarness": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] nums = new int[n];\n        for (int i = 0; i < n; i++) nums[i] = sc.nextInt();\n        int[] res = Solution.moveZeros(nums);\n        StringBuilder sb = new StringBuilder();\n        for (int i = 0; i < res.length; i++) {\n            if (i > 0) sb.append(' ');\n            sb.append(res[i]);\n        }\n        System.out.println(sb.toString());\n    }\n}",
+    "tests": [
+      { "label": "Sample 1", "input": "5\n0 1 0 3 12\n", "expected_output": "1 3 12 0 0" },
+      { "label": "Sample 2", "input": "3\n0 0 0\n", "expected_output": "0 0 0" },
+      { "label": "Sample 3", "input": "4\n4 2 0 1\n", "expected_output": "4 2 1 0" },
+      { "label": "No Zeros", "input": "3\n1 2 3\n", "expected_output": "1 2 3", "hidden": true }
+    ],
+    "hint": "Keep an insertPos pointer starting at 0. Copy non-zero elements to insertPos++, then fill remaining slots with 0.",
+    "referenceSolution": "public class Solution {\n    public static int[] moveZeros(int[] nums) {\n        int insertPos = 0;\n        for (int num : nums) {\n            if (num != 0) {\n                nums[insertPos++] = num;\n            }\n        }\n        while (insertPos < nums.length) {\n            nums[insertPos++] = 0;\n        }\n        return nums;\n    }\n}"
+  },
+  {
+    "id": "java-code-word-frequency",
+    "type": "coding",
+    "title": "Count Word Frequency with HashMap",
+    "difficulty": "Intermediate",
+    "category": "Collections",
+    "scenario": "Count the frequency of each lowercase word in a sentence and return 'word=count' pairs sorted alphabetically by word, separated by spaces.",
+    "constraints": [
+      "Normalize words to lowercase.",
+      "Sort output keys alphabetically."
+    ],
+    "methodSignature": "public static String wordFrequency(String sentence)",
+    "starterCode": "import java.util.*;\n\npublic class Solution {\n    public static String wordFrequency(String sentence) {\n        // Write your code here\n        return \"\";\n    }\n}",
+    "mainHarness": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.hasNextLine() ? sc.nextLine() : \"\";\n        System.out.println(Solution.wordFrequency(s));\n    }\n}",
+    "tests": [
+      { "label": "Sample 1", "input": "Test QA test api qa\n", "expected_output": "api=1 qa=2 test=2" },
+      { "label": "Sample 2", "input": "java sql java\n", "expected_output": "java=2 sql=1" },
+      { "label": "Sample 3", "input": "hello\n", "expected_output": "hello=1" },
+      { "label": "Extra Spaces", "input": "  a   b  a \n", "expected_output": "a=2 b=1", "hidden": true }
+    ],
+    "hint": "Split on \\\\s+, count in a HashMap<String, Integer> (or TreeMap<String, Integer> for sorted keys), and format as word=count.",
+    "referenceSolution": "import java.util.*;\n\npublic class Solution {\n    public static String wordFrequency(String sentence) {\n        String trimmed = sentence.trim();\n        if (trimmed.isEmpty()) return \"\";\n        Map<String, Integer> map = new TreeMap<>();\n        for (String w : trimmed.toLowerCase().split(\"\\\\s+\")) {\n            map.put(w, map.getOrDefault(w, 0) + 1);\n        }\n        StringBuilder sb = new StringBuilder();\n        for (Map.Entry<String, Integer> e : map.entrySet()) {\n            if (sb.length() > 0) sb.append(' ');\n            sb.append(e.getKey()).append('=').append(e.getValue());\n        }\n        return sb.toString();\n    }\n}"
+  },
+  {
+    "id": "java-code-dedup-arraylist",
+    "type": "coding",
+    "title": "Remove Duplicates from an ArrayList (Preserving Order)",
+    "difficulty": "Core",
+    "category": "Collections",
+    "scenario": "Given a List<Integer>, return a new List<Integer> with duplicates removed while preserving the original first-seen order.",
+    "constraints": [
+      "Do not sort the elements.",
+      "Return a new ArrayList."
+    ],
+    "methodSignature": "public static List<Integer> removeDuplicates(List<Integer> list)",
+    "starterCode": "import java.util.*;\n\npublic class Solution {\n    public static List<Integer> removeDuplicates(List<Integer> list) {\n        // Write your code here\n        return new ArrayList<>();\n    }\n}",
+    "mainHarness": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        List<Integer> list = new ArrayList<>();\n        for (int i = 0; i < n; i++) list.add(sc.nextInt());\n        List<Integer> res = Solution.removeDuplicates(list);\n        StringBuilder sb = new StringBuilder();\n        for (int i = 0; i < res.size(); i++) {\n            if (i > 0) sb.append(' ');\n            sb.append(res.get(i));\n        }\n        System.out.println(sb.toString());\n    }\n}",
+    "tests": [
+      { "label": "Sample 1", "input": "6\n10 20 10 30 20 40\n", "expected_output": "10 20 30 40" },
+      { "label": "Sample 2", "input": "4\n5 5 5 5\n", "expected_output": "5" },
+      { "label": "Sample 3", "input": "3\n3 1 2\n", "expected_output": "3 1 2" },
+      { "label": "Empty", "input": "0\n", "expected_output": "", "hidden": true }
+    ],
+    "hint": "Pass the input list into a LinkedHashSet<Integer> and wrap it in new ArrayList<>(...).",
+    "referenceSolution": "import java.util.*;\n\npublic class Solution {\n    public static List<Integer> removeDuplicates(List<Integer> list) {\n        return new ArrayList<>(new LinkedHashSet<>(list));\n    }\n}"
+  },
+  {
+    "id": "java-code-merge-sorted-arrays",
+    "type": "coding",
+    "title": "Merge Two Sorted Arrays",
+    "difficulty": "Intermediate",
+    "category": "Arrays",
+    "scenario": "Given two ascending sorted integer arrays a and b, merge them into a single ascending sorted array.",
+    "constraints": [
+      "O(n + m) time using two pointers.",
+      "Preserve duplicates."
+    ],
+    "methodSignature": "public static int[] mergeSorted(int[] a, int[] b)",
+    "starterCode": "public class Solution {\n    public static int[] mergeSorted(int[] a, int[] b) {\n        // Write your code here\n        return new int[0];\n    }\n}",
+    "mainHarness": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        int[] a = new int[n];\n        for (int i = 0; i < n; i++) a[i] = sc.nextInt();\n        int m = sc.nextInt();\n        int[] b = new int[m];\n        for (int i = 0; i < m; i++) b[i] = sc.nextInt();\n        int[] res = Solution.mergeSorted(a, b);\n        StringBuilder sb = new StringBuilder();\n        for (int i = 0; i < res.length; i++) {\n            if (i > 0) sb.append(' ');\n            sb.append(res[i]);\n        }\n        System.out.println(sb.toString());\n    }\n}",
+    "tests": [
+      { "label": "Sample 1", "input": "3\n1 3 5\n3\n2 4 6\n", "expected_output": "1 2 3 4 5 6" },
+      { "label": "Sample 2", "input": "2\n1 2\n3\n2 3 4\n", "expected_output": "1 2 2 3 4" },
+      { "label": "Sample 3", "input": "0\n2\n7 9\n", "expected_output": "7 9" },
+      { "label": "Both Empty", "input": "0\n0\n", "expected_output": "", "hidden": true }
+    ],
+    "hint": "Use pointers i for a, j for b, and k for the result array of length a.length + b.length.",
+    "referenceSolution": "public class Solution {\n    public static int[] mergeSorted(int[] a, int[] b) {\n        int[] res = new int[a.length + b.length];\n        int i = 0, j = 0, k = 0;\n        while (i < a.length && j < b.length) {\n            if (a[i] <= b[j]) res[k++] = a[i++];\n            else res[k++] = b[j++];\n        }\n        while (i < a.length) res[k++] = a[i++];\n        while (j < b.length) res[k++] = b[j++];\n        return res;\n    }\n}"
+  },
+  {
+    "id": "java-code-balanced-parentheses",
+    "type": "coding",
+    "title": "Balanced Parentheses",
+    "difficulty": "Intermediate",
+    "category": "Collections",
+    "scenario": "Given a string containing '(', ')', '{', '}', '[' and ']', determine if the brackets are properly closed and nested.",
+    "constraints": [
+      "Empty string is considered balanced (true).",
+      "Use a stack (ArrayDeque<Character>)."
+    ],
+    "methodSignature": "public static boolean isBalanced(String s)",
+    "starterCode": "import java.util.*;\n\npublic class Solution {\n    public static boolean isBalanced(String s) {\n        // Write your code here\n        return false;\n    }\n}",
+    "mainHarness": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.hasNextLine() ? sc.nextLine() : \"\";\n        System.out.println(Solution.isBalanced(s));\n    }\n}",
+    "tests": [
+      { "label": "Sample 1", "input": "({[]})\n", "expected_output": "true" },
+      { "label": "Sample 2", "input": "([)]\n", "expected_output": "false" },
+      { "label": "Sample 3", "input": "(((\n", "expected_output": "false" },
+      { "label": "Empty", "input": "\n", "expected_output": "true", "hidden": true }
+    ],
+    "hint": "Push expected closing brackets onto an ArrayDeque<Character> when seeing opening brackets, and verify pop() matches when seeing closing brackets.",
+    "referenceSolution": "import java.util.*;\n\npublic class Solution {\n    public static boolean isBalanced(String s) {\n        Deque<Character> stack = new ArrayDeque<>();\n        for (int i = 0; i < s.length(); i++) {\n            char c = s.charAt(i);\n            if (c == '(') stack.push(')');\n            else if (c == '{') stack.push('}');\n            else if (c == '[') stack.push(']');\n            else if (stack.isEmpty() || stack.pop() != c) return false;\n        }\n        return stack.isEmpty();\n    }\n}"
+  },
+  {
+    "id": "java-code-sort-hashmap-by-value",
+    "type": "coding",
+    "title": "Sort a HashMap by Value",
+    "difficulty": "Intermediate",
+    "category": "Collections",
+    "scenario": "Given a Map<String, Integer>, return entries formatted as 'key:value' separated by spaces, sorted by value ascending (and key alphabetically on ties).",
+    "constraints": [
+      "Break value ties alphabetically by key.",
+      "Do not mutate the input map requirement."
+    ],
+    "methodSignature": "public static String sortByValue(Map<String, Integer> map)",
+    "starterCode": "import java.util.*;\n\npublic class Solution {\n    public static String sortByValue(Map<String, Integer> map) {\n        // Write your code here\n        return \"\";\n    }\n}",
+    "mainHarness": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        int n = sc.nextInt();\n        Map<String, Integer> map = new HashMap<>();\n        for (int i = 0; i < n; i++) {\n            map.put(sc.next(), sc.nextInt());\n        }\n        System.out.println(Solution.sortByValue(map));\n    }\n}",
+    "tests": [
+      { "label": "Sample 1", "input": "3\nbanana 3 apple 1 cherry 2\n", "expected_output": "apple:1 cherry:2 banana:3" },
+      { "label": "Sample 2", "input": "3\nb 2 a 2 c 1\n", "expected_output": "c:1 a:2 b:2" },
+      { "label": "Sample 3", "input": "1\nsolo 10\n", "expected_output": "solo:10" },
+      { "label": "Empty", "input": "0\n", "expected_output": "", "hidden": true }
+    ],
+    "hint": "Copy map.entrySet() into an ArrayList and call list.sort(...) comparing values first, then keys.",
+    "referenceSolution": "import java.util.*;\n\npublic class Solution {\n    public static String sortByValue(Map<String, Integer> map) {\n        List<Map.Entry<String, Integer>> entries = new ArrayList<>(map.entrySet());\n        entries.sort((a, b) -> {\n            int cmp = Integer.compare(a.getValue(), b.getValue());\n            return cmp != 0 ? cmp : a.getKey().compareTo(b.getKey());\n        });\n        StringBuilder sb = new StringBuilder();\n        for (int i = 0; i < entries.size(); i++) {\n            if (i > 0) sb.append(' ');\n            sb.append(entries.get(i).getKey()).append(':').append(entries.get(i).getValue());\n        }\n        return sb.toString();\n    }\n}"
+  },
+  {
+    "id": "java-code-longest-unique-substring",
+    "type": "coding",
+    "title": "Longest Substring Without Repeating Characters",
+    "difficulty": "Advanced",
+    "category": "Strings",
+    "scenario": "Find the length of the longest contiguous substring that contains no repeating characters.",
+    "constraints": [
+      "O(n) sliding window approach.",
+      "Return 0 for an empty string."
+    ],
+    "methodSignature": "public static int lengthOfLongestSubstring(String s)",
+    "starterCode": "import java.util.*;\n\npublic class Solution {\n    public static int lengthOfLongestSubstring(String s) {\n        // Write your code here\n        return 0;\n    }\n}",
+    "mainHarness": "import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        String s = sc.hasNextLine() ? sc.nextLine() : \"\";\n        System.out.println(Solution.lengthOfLongestSubstring(s));\n    }\n}",
+    "tests": [
+      { "label": "Sample 1", "input": "abcabcbb\n", "expected_output": "3" },
+      { "label": "Sample 2", "input": "bbbbb\n", "expected_output": "1" },
+      { "label": "Sample 3", "input": "pwwkew\n", "expected_output": "3" },
+      { "label": "Empty", "input": "\n", "expected_output": "0", "hidden": true }
+    ],
+    "hint": "Maintain a sliding window [left, right] and a HashMap<Character, Integer> storing the last seen index of each character.",
+    "referenceSolution": "import java.util.*;\n\npublic class Solution {\n    public static int lengthOfLongestSubstring(String s) {\n        Map<Character, Integer> lastSeen = new HashMap<>();\n        int left = 0, best = 0;\n        for (int right = 0; right < s.length(); right++) {\n            char c = s.charAt(right);\n            if (lastSeen.containsKey(c) && lastSeen.get(c) >= left) {\n                left = lastSeen.get(c) + 1;\n            }\n            lastSeen.put(c, right);\n            best = Math.max(best, right - left + 1);\n        }\n        return best;\n    }\n}"
+  },
+  {
+    "id": "java-out-static-vs-instance",
+    "type": "output",
+    "title": "Static vs Instance Variable Sharing",
+    "difficulty": "Core",
+    "category": "Static & Memory",
+    "code": "class Counter {\n    static int shared = 0;\n    int own = 0;\n\n    Counter() {\n        shared++;\n        own++;\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Counter c1 = new Counter();\n        Counter c2 = new Counter();\n        System.out.println(c1.shared + \" \" + c1.own + \" \" + c2.shared + \" \" + c2.own);\n    }\n}",
+    "actualOutcome": "produces_output",
+    "expectedOutput": "2 1 2 1",
+    "hint": "Static fields belong to the class and are shared across all instances, while instance fields are allocated per object.",
+    "executionTrace": [
+      "new Counter() (c1) increments shared from 0 to 1 and c1.own from 0 to 1.",
+      "new Counter() (c2) increments the same shared field from 1 to 2 and c2.own from 0 to 1.",
+      "c1.shared and c2.shared both read 2; c1.own and c2.own each read 1."
+    ],
+    "explanation": "A static variable has a single copy per class loaded in memory, so both c1 and c2 see shared == 2, whereas each object has its own instance variable own == 1."
+  },
+  {
+    "id": "java-out-init-order-inheritance",
+    "type": "output",
+    "title": "Static Block, Instance Block & Constructor Order",
+    "difficulty": "Intermediate",
+    "category": "Static & Memory",
+    "code": "class Base {\n    static { System.out.println(\"BS\"); }\n    { System.out.println(\"BI\"); }\n    Base() { System.out.println(\"BC\"); }\n}\n\nclass Sub extends Base {\n    static { System.out.println(\"CS\"); }\n    { System.out.println(\"CI\"); }\n    Sub() { System.out.println(\"CC\"); }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        new Sub();\n    }\n}",
+    "actualOutcome": "produces_output",
+    "expectedOutput": "BS\nCS\nBI\nBC\nCI\nCC",
+    "hint": "Static initializers run once top-down (parent then child) at class loading; instance initializers and constructors run parent-first on object creation.",
+    "executionTrace": [
+      "Class loading initializes Base static block ('BS'), then Sub static block ('CS').",
+      "Object creation invokes Base instance block ('BI') followed by Base constructor ('BC').",
+      "Control returns to Sub: instance block ('CI') runs, then Sub constructor ('CC')."
+    ],
+    "explanation": "Java executes static blocks once from superclass to subclass when classes are loaded, then runs superclass instance block + constructor before subclass instance block + constructor."
+  },
+  {
+    "id": "java-out-variable-shadowing",
+    "type": "output",
+    "title": "Variable Shadowing (Local vs this vs super)",
+    "difficulty": "Core",
+    "category": "Static & Memory",
+    "code": "class Parent {\n    int x = 10;\n}\n\nclass Child extends Parent {\n    int x = 20;\n\n    void show() {\n        int x = 30;\n        System.out.println(x + \" \" + this.x + \" \" + super.x);\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        new Child().show();\n    }\n}",
+    "actualOutcome": "produces_output",
+    "expectedOutput": "30 20 10",
+    "hint": "Unqualified x resolves to the innermost scope (local), this.x to Child's field, and super.x to Parent's field.",
+    "executionTrace": [
+      "Local int x = 30 shadows Child.x inside show().",
+      "this.x accesses Child's instance field (20).",
+      "super.x accesses Parent's instance field (10)."
+    ],
+    "explanation": "Local variables shadow fields with the same name; this and super explicitly disambiguate current-class and parent-class fields."
+  },
+  {
+    "id": "java-out-pass-by-value",
+    "type": "output",
+    "title": "Pass-by-Value: Primitives vs Object References",
+    "difficulty": "Intermediate",
+    "category": "Static & Memory",
+    "code": "public class Main {\n    static void modify(int a, int[] arr) {\n        a = 99;\n        arr[0] = 99;\n        arr = new int[]{7, 8};\n    }\n\n    public static void main(String[] args) {\n        int x = 5;\n        int[] nums = {1, 2};\n        modify(x, nums);\n        System.out.println(x + \" \" + nums[0]);\n    }\n}",
+    "actualOutcome": "produces_output",
+    "expectedOutput": "5 99",
+    "hint": "Java passes copies of values (including copies of object references). Mutating the array's element affects the caller, but reassigning arr does not.",
+    "executionTrace": [
+      "a = 99 only changes the local copy of x; caller x stays 5.",
+      "arr[0] = 99 mutates the shared array on the heap.",
+      "arr = new int[]{7, 8} only rebinds the local parameter arr, leaving caller nums untouched."
+    ],
+    "explanation": "Java is strictly pass-by-value. Modifying an object's contents through the copied reference is visible to the caller, while reassigning the parameter reference itself is local."
+  },
+  {
+    "id": "java-out-static-via-null",
+    "type": "output",
+    "title": "Calling Static Method via Null Reference",
+    "difficulty": "Intermediate",
+    "category": "Static & Memory",
+    "code": "class Helper {\n    static void ping() {\n        System.out.println(\"pong\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Helper h = null;\n        h.ping();\n    }\n}",
+    "actualOutcome": "produces_output",
+    "expectedOutput": "pong",
+    "hint": "Static methods are resolved at compile time using the declared reference type, not the runtime object.",
+    "executionTrace": [
+      "h is declared as type Helper and holds null.",
+      "The compiler rewrites h.ping() to Helper.ping().",
+      "No object dereference occurs at runtime, so 'pong' prints without NullPointerException."
+    ],
+    "explanation": "Because static methods belong to the class rather than an instance, Java binds h.ping() to Helper.ping() at compile time and never dereferences h."
+  },
+  {
+    "id": "java-out-nonstatic-from-static",
+    "type": "output",
+    "title": "Calling Non-Static Method from Static Context",
+    "difficulty": "Core",
+    "category": "Static & Memory",
+    "code": "public class Main {\n    void greet() {\n        System.out.println(\"hi\");\n    }\n\n    public static void main(String[] args) {\n        greet();\n    }\n}",
+    "actualOutcome": "compile_error",
+    "expectedOutput": "non-static method greet() cannot be referenced from a static context",
+    "hint": "Can a static method invoke an instance method without an object reference?",
+    "executionTrace": [
+      "main is static and has no 'this' instance.",
+      "Calling instance method greet() directly fails compilation."
+    ],
+    "explanation": "Instance methods require an instance of Main. Inside static main, you must call new Main().greet() or mark greet() static."
+  },
+  {
+    "id": "java-out-overriding-vs-hiding",
+    "type": "output",
+    "title": "Method Overriding vs Static Method Hiding",
+    "difficulty": "Intermediate",
+    "category": "OOP & Inheritance",
+    "code": "class A {\n    void inst() { System.out.print(\"A \"); }\n    static void stat() { System.out.print(\"SA\"); }\n}\n\nclass B extends A {\n    void inst() { System.out.print(\"B \"); }\n    static void stat() { System.out.print(\"SB\"); }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        A obj = new B();\n        obj.inst();\n        obj.stat();\n    }\n}",
+    "actualOutcome": "produces_output",
+    "expectedOutput": "B SA",
+    "hint": "Instance methods dispatch on the runtime object (B), while static methods bind to the declared reference type (A).",
+    "executionTrace": [
+      "obj has reference type A and runtime object type B.",
+      "obj.inst() uses dynamic dispatch -> prints 'B '.",
+      "obj.stat() is static -> binds to A.stat() -> prints 'SA'."
+    ],
+    "explanation": "Instance methods are overridden (runtime polymorphism), whereas static methods are hidden and resolved by the reference type A."
+  },
+  {
+    "id": "java-out-field-hiding",
+    "type": "output",
+    "title": "Field Hiding (Reference Type vs Object Type)",
+    "difficulty": "Intermediate",
+    "category": "OOP & Inheritance",
+    "code": "class A {\n    int val = 10;\n}\n\nclass B extends A {\n    int val = 20;\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        A obj = new B();\n        System.out.println(obj.val);\n    }\n}",
+    "actualOutcome": "produces_output",
+    "expectedOutput": "10",
+    "hint": "Unlike instance methods, fields in Java are not polymorphic.",
+    "executionTrace": [
+      "obj is declared with reference type A pointing to a B instance.",
+      "Field access obj.val resolves at compile time to A.val (10)."
+    ],
+    "explanation": "Java does not override fields; fields are hidden and resolved by the declared reference type (A), outputting 10."
+  },
+  {
+    "id": "java-out-abstract-constructor",
+    "type": "output",
+    "title": "Abstract Class Constructor Chaining",
+    "difficulty": "Core",
+    "category": "Interfaces & Abstract",
+    "code": "abstract class Shape {\n    Shape() { System.out.println(\"Shape\"); }\n    abstract void draw();\n}\n\nclass Circle extends Shape {\n    Circle() { System.out.println(\"Circle\"); }\n    void draw() { System.out.println(\"Draw\"); }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        Shape s = new Circle();\n        s.draw();\n    }\n}",
+    "actualOutcome": "produces_output",
+    "expectedOutput": "Shape\nCircle\nDraw",
+    "hint": "Even though an abstract class cannot be instantiated directly, its constructor still runs via super() when a subclass is created.",
+    "executionTrace": [
+      "new Circle() implicitly calls super(), executing Shape() -> 'Shape'.",
+      "Circle() body executes -> 'Circle'.",
+      "s.draw() dispatches to Circle.draw() -> 'Draw'."
+    ],
+    "explanation": "Abstract classes can have constructors to initialize shared state; subclass constructors invoke them via super()."
+  },
+  {
+    "id": "java-out-interface-diamond",
+    "type": "output",
+    "title": "Interface Default Method Diamond Conflict",
+    "difficulty": "Advanced",
+    "category": "Interfaces & Abstract",
+    "code": "interface I1 {\n    default void run() { System.out.println(\"I1\"); }\n}\n\ninterface I2 {\n    default void run() { System.out.println(\"I2\"); }\n}\n\nclass Task implements I1, I2 {\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        new Task().run();\n    }\n}",
+    "actualOutcome": "compile_error",
+    "expectedOutput": "class Task inherits unrelated defaults for run() from types I1 and I2",
+    "hint": "When a class implements two interfaces with identical default method signatures, Java forces explicit disambiguation.",
+    "executionTrace": [
+      "Task implements both I1 and I2, each defining default void run().",
+      "Because Task does not override run(), the compiler rejects the ambiguity."
+    ],
+    "explanation": "Java prevents the diamond problem on default interface methods by requiring Task to override run() (and optionally call I1.super.run())."
+  },
+  {
+    "id": "java-out-weaker-access-override",
+    "type": "output",
+    "title": "Narrowing Access Visibility on Override",
+    "difficulty": "Intermediate",
+    "category": "OOP & Inheritance",
+    "code": "class Base {\n    public void show() {\n        System.out.println(\"Base\");\n    }\n}\n\nclass Sub extends Base {\n    protected void show() {\n        System.out.println(\"Sub\");\n    }\n}\n\npublic class Main {\n    public static void main(String[] args) {\n        new Sub().show();\n    }\n}",
+    "actualOutcome": "compile_error",
+    "expectedOutput": "attempting to assign weaker access privileges; was public",
+    "hint": "An overriding method cannot reduce the visibility of the superclass method.",
+    "executionTrace": [
+      "Base.show() is public.",
+      "Sub.show() attempts to narrow visibility to protected, violating Liskov substitutability."
+    ],
+    "explanation": "Overriding methods may keep or widen visibility (e.g., protected -> public), never narrow it (public -> protected)."
+  },
+  {
+    "id": "java-out-classcast-exception",
+    "type": "output",
+    "title": "Downcasting ClassCastException",
+    "difficulty": "Intermediate",
+    "category": "OOP & Inheritance",
+    "code": "class Animal {}\nclass Dog extends Animal {}\nclass Cat extends Animal {}\n\npublic class Main {\n    public static void main(String[] args) {\n        Animal a = new Dog();\n        Cat c = (Cat) a;\n        System.out.println(\"OK\");\n    }\n}",
+    "actualOutcome": "runtime_exception",
+    "expectedOutput": "java.lang.ClassCastException",
+    "hint": "The compiler allows casting Animal to Cat because Cat extends Animal, but what is the actual object at runtime?",
+    "executionTrace": [
+      "Animal a = new Dog() compiles cleanly.",
+      "At runtime, (Cat) a checks the actual object type (Dog), which is not a Cat.",
+      "JVM throws java.lang.ClassCastException."
+    ],
+    "explanation": "Downcasting is checked at runtime by the JVM; casting a Dog instance to sibling class Cat throws ClassCastException."
+  },
+  {
+    "id": "java-out-string-pool",
+    "type": "output",
+    "title": "String Pool: == vs .equals() & Constant Folding",
+    "difficulty": "Intermediate",
+    "category": "String Pool",
+    "code": "public class Main {\n    public static void main(String[] args) {\n        String a = \"qa\";\n        String b = \"qa\";\n        String c = new String(\"qa\");\n        String d = \"q\" + \"a\";\n        String e = \"q\";\n        String f = e + \"a\";\n        System.out.println((a == b) + \" \" + (a == c) + \" \" + (a == d) + \" \" + (a == f) + \" \" + a.equals(f));\n    }\n}",
+    "actualOutcome": "produces_output",
+    "expectedOutput": "true false true false true",
+    "hint": "Compile-time literal concatenation is interned in the String Pool, while runtime concatenation with a variable creates a new String on the heap.",
+    "executionTrace": [
+      "a == b is true (both point to pooled literal 'qa').",
+      "a == c is false (new String forces a separate heap object).",
+      "a == d is true ('q' + 'a' is folded at compile time to 'qa').",
+      "a == f is false (e + 'a' is evaluated at runtime), while a.equals(f) is true."
+    ],
+    "explanation": "Always compare String values with .equals(). == compares object references, which only match when both point to the same String Pool entry."
+  },
+  {
+    "id": "java-out-string-immutability",
+    "type": "output",
+    "title": "String Immutability vs StringBuilder Mutation",
+    "difficulty": "Core",
+    "category": "String Pool",
+    "code": "public class Main {\n    public static void main(String[] args) {\n        String s = \"hi\";\n        s.concat(\"!\");\n        StringBuilder sb = new StringBuilder(\"hi\");\n        sb.append(\"!\");\n        System.out.println(s + \" \" + sb);\n    }\n}",
+    "actualOutcome": "produces_output",
+    "expectedOutput": "hi hi!",
+    "hint": "String.concat returns a new String object without modifying the original reference.",
+    "executionTrace": [
+      "s.concat(\"!\") creates 'hi!' and discards it because it is not reassigned to s.",
+      "sb.append(\"!\") mutates the StringBuilder buffer in place to 'hi!'."
+    ],
+    "explanation": "Strings in Java are immutable: methods like concat() return a new String. StringBuilder mutates its internal character array in place."
+  },
+  {
+    "id": "java-out-finally-return-override",
+    "type": "output",
+    "title": "finally Return Overrides try Return",
+    "difficulty": "Intermediate",
+    "category": "Exceptions",
+    "code": "public class Main {\n    static int test() {\n        try {\n            return 1;\n        } finally {\n            return 2;\n        }\n    }\n\n    public static void main(String[] args) {\n        System.out.println(test());\n    }\n}",
+    "actualOutcome": "produces_output",
+    "expectedOutput": "2",
+    "hint": "A finally block executes before the method returns to its caller.",
+    "executionTrace": [
+      "try prepares to return 1, then transfers control to finally.",
+      "finally executes return 2, overwriting the pending return value."
+    ],
+    "explanation": "The finally block always runs before a method exits; returning from finally overrides any return (or exception) from try/catch."
+  },
+  {
+    "id": "java-out-finally-primitive-vs-object",
+    "type": "output",
+    "title": "finally: Primitive Local vs Mutated Object",
+    "difficulty": "Advanced",
+    "category": "Exceptions",
+    "code": "public class Main {\n    static int prim() {\n        int x = 10;\n        try {\n            return x;\n        } finally {\n            x = 20;\n        }\n    }\n\n    static StringBuilder obj() {\n        StringBuilder sb = new StringBuilder(\"A\");\n        try {\n            return sb;\n        } finally {\n            sb.append(\"B\");\n        }\n    }\n\n    public static void main(String[] args) {\n        System.out.println(prim() + \" \" + obj());\n    }\n}",
+    "actualOutcome": "produces_output",
+    "expectedOutput": "10 AB",
+    "hint": "return evaluates and snapshots the return value (10 for prim, the sb reference for obj) before finally runs.",
+    "executionTrace": [
+      "In prim(), return x snapshots 10 before finally sets x = 20 -> returns 10.",
+      "In obj(), return sb snapshots the reference to the StringBuilder, and finally mutates that same object -> prints 'AB'."
+    ],
+    "explanation": "try's return snapshots the value being returned. For a primitive, later changes to the local variable do not affect the snapshot; for an object reference, mutating the object in finally is visible."
+  }
+]

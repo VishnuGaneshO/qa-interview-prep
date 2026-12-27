@@ -1,22 +1,27 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import Link from "next/link";
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowLeft,
+  ArrowRight,
   Check,
   FileText,
   Loader2,
   Mic,
   MicOff,
   RotateCcw,
-  Send,
+  SlidersHorizontal,
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { AppSidebar } from "@/components/AppSidebar";
 import { selectSessionConcepts } from "@/lib/selector";
 import {
   createSpeechRecognizer,
@@ -27,20 +32,27 @@ import {
   type SpeechController,
 } from "@/lib/speech";
 import {
-  computeTopicReadiness,
   getAllConcepts,
+  loadJdAnalyses,
   loadProgress,
   loadSessionConfig,
   recordConceptRating,
+  saveSessionConfig,
 } from "@/lib/storage";
 import {
+  TOPICS,
   TOPIC_LABELS,
   type Concept,
   type InterviewEvaluation,
+  type InterviewJdContext,
   type ProgressMap,
   type Rating,
+  type SavedJdAnalysis,
   type SessionConfig,
+  type SessionDifficulty,
+  type SessionMode,
   type SyncMeta,
+  type TopicId,
 } from "@/types/schema";
 
 interface InterviewClientProps {
@@ -49,7 +61,7 @@ interface InterviewClientProps {
 }
 
 type StepPhase =
-  | "initializing"
+  | "setup"
   | "loading_question"
   | "answering"
   | "loading_followup"
@@ -63,16 +75,51 @@ interface CompletedItem {
   rating: Rating;
 }
 
-export function InterviewClient({
-  staticConcepts,
-  syncMeta,
-}: InterviewClientProps) {
+function renderFormattedText(text: string) {
+  const parts = text.split(/(```[\s\S]*?```)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("```") && part.endsWith("```")) {
+      const inner = part
+        .replace(/^```[a-zA-Z0-9_-]*\s*\n?/, "")
+        .replace(/\n?```$/, "");
+      return (
+        <pre
+          key={idx}
+          className="my-2.5 p-3 rounded border border-subtle bg-surface font-mono text-xs text-primary overflow-x-auto leading-relaxed"
+        >
+          {inner}
+        </pre>
+      );
+    }
+    const trimmed = part.trim();
+    if (!trimmed) return null;
+    return (
+      <p
+        key={idx}
+        className="text-sm text-primary leading-relaxed whitespace-pre-line"
+      >
+        {trimmed}
+      </p>
+    );
+  });
+}
+
+export function InterviewClient({ staticConcepts }: InterviewClientProps) {
   const [concepts, setConcepts] = useState<Concept[]>(staticConcepts);
   const [progress, setProgress] = useState<ProgressMap>({});
+
+  // Setup state
+  const [selectedTopics, setSelectedTopics] = useState<TopicId[]>([]);
+  const [count, setCount] = useState<3 | 5 | 10>(5);
+  const [difficulty, setDifficulty] = useState<SessionDifficulty>("mixed");
+  const [mode, setMode] = useState<SessionMode>("standard");
+  const [savedJds, setSavedJds] = useState<SavedJdAnalysis[]>([]);
+  const [selectedJdId, setSelectedJdId] = useState<string>("");
+
   const [sessionConfig, setSessionConfig] = useState<SessionConfig | null>(null);
   const [queue, setQueue] = useState<Concept[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [phase, setPhase] = useState<StepPhase>("initializing");
+  const [phase, setPhase] = useState<StepPhase>("setup");
   const [completedItems, setCompletedItems] = useState<CompletedItem[]>([]);
 
   // Per-question state
@@ -97,14 +144,11 @@ export function InterviewClient({
   );
   const [ttsEnabled, setTtsEnabled] = useState(false);
   const [isListening, setIsListening] = useState(false);
-  const [activeField, setActiveField] = useState<"initial" | "followup">("initial");
+  const [activeField, setActiveField] = useState<"initial" | "followup">(
+    "initial"
+  );
   const [interimTranscript, setInterimTranscript] = useState("");
   const recognizerRef = useRef<SpeechController | null>(null);
-
-  const readiness = useMemo(
-    () => computeTopicReadiness(concepts, progress),
-    [concepts, progress]
-  );
 
   const currentConcept = queue[currentIndex] ?? null;
 
@@ -116,7 +160,12 @@ export function InterviewClient({
   }, []);
 
   const askQuestionForConcept = useCallback(
-    async (concept: Concept, currentProgress: ProgressMap, isRapid: boolean) => {
+    async (
+      concept: Concept,
+      currentProgress: ProgressMap,
+      isRapid: boolean,
+      jdContext?: InterviewJdContext | null
+    ) => {
       setPhase("loading_question");
       setError(null);
       setQuestion("");
@@ -139,6 +188,7 @@ export function InterviewClient({
             concept,
             recentScenarios,
             isRapid,
+            jdContext: jdContext ?? null,
           }),
         });
         const data = await res.json();
@@ -161,40 +211,52 @@ export function InterviewClient({
     [stopMic, ttsEnabled]
   );
 
-  const startNewSession = useCallback(() => {
-    const mergedConcepts = getAllConcepts(staticConcepts);
-    const loadedProgress = loadProgress();
-    const config = loadSessionConfig();
-    const selected = selectSessionConcepts(
-      mergedConcepts,
-      loadedProgress,
-      config
-    );
-
-    setConcepts(mergedConcepts);
-    setProgress(loadedProgress);
-    setSessionConfig(config);
-    setQueue(selected);
-    setCurrentIndex(0);
-    setCompletedItems([]);
-
-    if (selected.length > 0) {
-      void askQuestionForConcept(
-        selected[0],
+  const startSessionWithConfig = useCallback(
+    (config: SessionConfig) => {
+      const mergedConcepts = getAllConcepts(staticConcepts);
+      const loadedProgress = loadProgress();
+      const selected = selectSessionConcepts(
+        mergedConcepts,
         loadedProgress,
-        config.mode === "rapid"
+        config
       );
-    } else {
-      setPhase("complete");
-    }
-  }, [askQuestionForConcept, staticConcepts]);
+
+      saveSessionConfig(config);
+      setConcepts(mergedConcepts);
+      setProgress(loadedProgress);
+      setSessionConfig(config);
+      setQueue(selected);
+      setCurrentIndex(0);
+      setCompletedItems([]);
+
+      if (selected.length > 0) {
+        void askQuestionForConcept(
+          selected[0],
+          loadedProgress,
+          config.mode === "rapid",
+          config.mode === "jd" ? config.jdContext : null
+        );
+      } else {
+        setPhase("complete");
+      }
+    },
+    [askQuestionForConcept, staticConcepts]
+  );
 
   useEffect(() => {
     let cancelled = false;
     queueMicrotask(() => {
-      if (!cancelled) {
-        startNewSession();
-      }
+      if (cancelled) return;
+      const savedConfig = loadSessionConfig();
+      const jds = loadJdAnalyses();
+      setConcepts(getAllConcepts(staticConcepts));
+      setProgress(loadProgress());
+      setSelectedTopics(savedConfig.selectedTopics ?? []);
+      setCount(savedConfig.count);
+      setDifficulty(savedConfig.difficulty ?? "mixed");
+      setMode(savedConfig.mode);
+      setSavedJds(jds);
+      setSelectedJdId(savedConfig.selectedJdId || jds[0]?.id || "");
     });
 
     return () => {
@@ -202,8 +264,45 @@ export function InterviewClient({
       recognizerRef.current?.stop();
       stopSpeaking();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [staticConcepts]);
+
+  const handleToggleTopic = (topicId: TopicId) => {
+    setSelectedTopics((prev) =>
+      prev.includes(topicId)
+        ? prev.filter((t) => t !== topicId)
+        : [...prev, topicId]
+    );
+  };
+
+  const activeJd = savedJds.find((j) => j.id === selectedJdId) ?? null;
+
+  const handleLaunchSession = () => {
+    const config: SessionConfig = {
+      selectedTopics,
+      difficulty,
+      count,
+      mode,
+      selectedJdId: mode === "jd" ? activeJd?.id ?? null : null,
+      jdContext:
+        mode === "jd" && activeJd
+          ? {
+              role_title: activeJd.breakdown.role_title,
+              seniority_level: activeJd.breakdown.seniority_level,
+              core_skills: activeJd.breakdown.core_skills,
+              tools_and_stack: activeJd.breakdown.tools_and_stack,
+              focus_areas: activeJd.breakdown.focus_areas,
+            }
+          : null,
+    };
+    startSessionWithConfig(config);
+  };
+
+  const handleChangeSetup = () => {
+    stopMic();
+    stopSpeaking();
+    setError(null);
+    setPhase("setup");
+  };
 
   const toggleMic = (target: "initial" | "followup") => {
     if (isListening) {
@@ -336,6 +435,28 @@ export function InterviewClient({
     );
   };
 
+  const advanceNext = (nextProgress: ProgressMap) => {
+    const nextIndex = currentIndex + 1;
+    if (nextIndex < queue.length) {
+      setCurrentIndex(nextIndex);
+      void askQuestionForConcept(
+        queue[nextIndex],
+        nextProgress,
+        sessionConfig?.mode === "rapid",
+        sessionConfig?.mode === "jd" ? sessionConfig.jdContext : null
+      );
+    } else {
+      setPhase("complete");
+    }
+  };
+
+  const handleSkipQuestion = () => {
+    if (!currentConcept) return;
+    stopMic();
+    stopSpeaking();
+    advanceNext(progress);
+  };
+
   const handleConfirmRating = (rating: Rating) => {
     if (!currentConcept) return;
     const updatedProgress = recordConceptRating(
@@ -348,18 +469,7 @@ export function InterviewClient({
       ...prev,
       { concept: currentConcept, rating },
     ]);
-
-    const nextIndex = currentIndex + 1;
-    if (nextIndex < queue.length) {
-      setCurrentIndex(nextIndex);
-      void askQuestionForConcept(
-        queue[nextIndex],
-        updatedProgress,
-        sessionConfig?.mode === "rapid"
-      );
-    } else {
-      setPhase("complete");
-    }
+    advanceNext(updatedProgress);
   };
 
   const handleToggleTts = () => {
@@ -376,303 +486,679 @@ export function InterviewClient({
     }
   };
 
-  return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-page">
-      <AppSidebar readiness={readiness} concepts={concepts} syncMeta={syncMeta} />
+  const topicScopeLabel =
+    selectedTopics.length === 0
+      ? "All Topics"
+      : selectedTopics
+          .map((t) => TOPICS.find((x) => x.id === t)?.shortLabel ?? t)
+          .join(", ");
 
-      <main className="flex-1 px-5 py-7 md:px-10 md:py-9">
-        <div className="max-w-[860px] mx-auto space-y-6">
-          {/* Top Bar */}
-          <header className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-subtle">
-            <div className="flex items-center gap-3">
-              <Link
-                href="/"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-secondary hover:text-primary transition-colors"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Dashboard</span>
-              </Link>
-              <span className="text-subtle">/</span>
-              <span className="font-mono text-xs text-primary">
-                {phase === "complete"
-                  ? "SESSION COMPLETE"
-                  : `QUESTION ${Math.min(currentIndex + 1, queue.length)} OF ${
-                      queue.length
-                    }`}
-              </span>
-              {sessionConfig && (
-                <span className="font-mono text-[11px] px-2 py-0.5 rounded border border-subtle bg-surface text-secondary uppercase">
-                  {sessionConfig.mode}
-                </span>
-              )}
-            </div>
+  const modeLabel =
+    mode === "standard"
+      ? "Standard Practice"
+      : mode === "rapid"
+      ? "Rapid 2-Min Revision"
+      : "Job-Targeted";
 
-            <div className="flex items-center gap-2">
-              {ttsSupported && (
-                <button
-                  type="button"
-                  onClick={handleToggleTts}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border text-xs font-medium transition-colors cursor-pointer ${
-                    ttsEnabled
-                      ? "border-accent text-accent bg-accent/5"
-                      : "border-subtle bg-surface text-secondary hover:text-primary"
-                  }`}
-                >
-                  {ttsEnabled ? (
-                    <Volume2 className="w-3.5 h-3.5" />
-                  ) : (
-                    <VolumeX className="w-3.5 h-3.5" />
-                  )}
-                  <span>{ttsEnabled ? "Voice On" : "Voice Off"}</span>
-                </button>
-              )}
-            </div>
+  const difficultyLabel =
+    difficulty === "mixed"
+      ? "Mixed"
+      : difficulty === "core"
+      ? "Core"
+      : "Advanced";
+
+  // SETUP VIEW
+  if (phase === "setup") {
+    return (
+      <div className="w-full min-h-[calc(100vh-4rem)] bg-page px-4 sm:px-6 lg:px-10 xl:px-12 py-6 sm:py-8">
+        <div className="w-full space-y-6">
+          <header className="pb-4 border-b border-subtle">
+            <h1 className="text-xl font-semibold tracking-tight text-primary">
+              Mock Interview Setup
+            </h1>
+            <p className="text-sm text-secondary mt-1">
+              Configure your topics, difficulty, and interview mode to begin a
+              focused practice session.
+            </p>
           </header>
 
-          {/* Error Banner */}
-          {error && (
-            <div className="p-3.5 rounded border border-missed/40 bg-surface flex items-start gap-2.5 text-xs text-missed">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <div className="flex-1">
-                <p className="font-medium">{error}</p>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left Configuration Card */}
+            <section className="lg:col-span-8 bg-surface border border-subtle rounded-md p-5 sm:p-6 space-y-6">
+              {/* Topic Scope */}
+              <div className="space-y-2.5">
+                <label className="block font-mono text-[11px] uppercase tracking-wider text-secondary">
+                  Topic Scope
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTopics([])}
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded text-xs font-medium border transition-colors cursor-pointer ${
+                      selectedTopics.length === 0
+                        ? "bg-primary text-white border-primary"
+                        : "bg-surface text-primary border-subtle hover:bg-page"
+                    }`}
+                  >
+                    {selectedTopics.length === 0 && (
+                      <Check className="w-3.5 h-3.5" strokeWidth={2} />
+                    )}
+                    <span>All Topics</span>
+                  </button>
+                  {TOPICS.map((t) => {
+                    const active = selectedTopics.includes(t.id);
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => handleToggleTopic(t.id)}
+                        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded text-xs font-medium border transition-colors cursor-pointer ${
+                          active
+                            ? "bg-primary text-white border-primary"
+                            : "bg-surface text-primary border-subtle hover:bg-page"
+                        }`}
+                      >
+                        {active && (
+                          <Check className="w-3.5 h-3.5" strokeWidth={2} />
+                        )}
+                        <span>{t.shortLabel}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          )}
 
-          {/* Complete Screen */}
-          {phase === "complete" ? (
-            <section className="bg-surface border border-subtle rounded-md p-6 space-y-5">
-              <div>
-                <h1 className="text-lg font-semibold text-primary">
-                  Session Complete
-                </h1>
-                <p className="text-sm text-secondary mt-1">
-                  Your ratings and cooldowns have been saved locally.
+              {/* Session Length & Difficulty */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-4 border-t border-subtle">
+                <div className="space-y-2">
+                  <label className="block font-mono text-[11px] uppercase tracking-wider text-secondary">
+                    Session Length
+                  </label>
+                  <div className="inline-flex rounded border border-subtle overflow-hidden">
+                    {([3, 5, 10] as const).map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => setCount(n)}
+                        className={`px-4 py-2 font-mono text-xs font-medium transition-colors cursor-pointer border-r last:border-r-0 border-subtle ${
+                          count === n
+                            ? "bg-control text-primary font-semibold"
+                            : "bg-surface text-secondary hover:text-primary"
+                        }`}
+                      >
+                        {n} Qs
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="block font-mono text-[11px] uppercase tracking-wider text-secondary">
+                    Difficulty
+                  </label>
+                  <div className="inline-flex rounded border border-subtle overflow-hidden">
+                    {(
+                      [
+                        { id: "mixed", label: "Mixed" },
+                        { id: "core", label: "Core" },
+                        { id: "advanced", label: "Advanced" },
+                      ] as const
+                    ).map((d) => (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => setDifficulty(d.id)}
+                        className={`px-4 py-2 text-xs font-medium transition-colors cursor-pointer border-r last:border-r-0 border-subtle ${
+                          difficulty === d.id
+                            ? "bg-control text-primary font-semibold"
+                            : "bg-surface text-secondary hover:text-primary"
+                        }`}
+                      >
+                        {d.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Interview Mode */}
+              <div className="space-y-2.5 pt-4 border-t border-subtle">
+                <label className="block font-mono text-[11px] uppercase tracking-wider text-secondary">
+                  Interview Mode
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {(
+                    [
+                      {
+                        id: "standard",
+                        title: "Standard Practice",
+                        desc: "Balanced scenario questions with follow-ups and coaching.",
+                      },
+                      {
+                        id: "rapid",
+                        title: "Rapid 2-Min Revision",
+                        desc: "Crisp core questions for fast interview recall.",
+                      },
+                      {
+                        id: "jd",
+                        title: "Job-Targeted",
+                        desc: "Questions tailored to a saved job description.",
+                      },
+                    ] as const
+                  ).map((m) => {
+                    const active = mode === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setMode(m.id)}
+                        className={`p-3.5 rounded-md border text-left transition-colors cursor-pointer ${
+                          active
+                            ? "border-accent bg-accent-tint"
+                            : "border-subtle bg-surface hover:bg-page"
+                        }`}
+                      >
+                        <div
+                          className={`text-xs font-semibold ${
+                            active ? "text-accent" : "text-primary"
+                          }`}
+                        >
+                          {m.title}
+                        </div>
+                        <p className="text-[11px] text-secondary mt-1 leading-relaxed">
+                          {m.desc}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Saved Job Description Selector */}
+              {mode === "jd" && (
+                <div className="p-4 rounded border border-subtle bg-page space-y-2">
+                  <label
+                    htmlFor="saved-jd-select"
+                    className="block font-mono text-[11px] uppercase tracking-wider text-secondary"
+                  >
+                    Saved Job Description
+                  </label>
+                  {savedJds.length > 0 ? (
+                    <select
+                      id="saved-jd-select"
+                      value={selectedJdId}
+                      onChange={(e) => setSelectedJdId(e.target.value)}
+                      className="w-full rounded border border-subtle bg-surface px-3 py-2 text-base sm:text-sm text-primary focus:outline-none focus:border-accent"
+                    >
+                      {savedJds.map((jd) => (
+                        <option key={jd.id} value={jd.id}>
+                          {jd.label} ({jd.created_at.slice(0, 10)})
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <p className="text-xs text-secondary">
+                      No saved job descriptions found yet.{" "}
+                      <Link
+                        href="/jd-analysis"
+                        className="text-accent hover:text-accent-hover underline"
+                      >
+                        Analyze a JD first
+                      </Link>{" "}
+                      to tailor your mock interview.
+                    </p>
+                  )}
+                </div>
+              )}
+            </section>
+
+            {/* Right SESSION PREVIEW Card */}
+            <aside className="lg:col-span-4 bg-surface border border-subtle rounded-md p-5 sm:p-6 space-y-5">
+              <div className="font-mono text-[11px] uppercase tracking-wider text-secondary">
+                Session Preview
+              </div>
+
+              <div className="divide-y divide-subtle border-y border-subtle text-xs">
+                <div className="py-2.5 flex items-start justify-between gap-4">
+                  <span className="text-secondary shrink-0">Topics</span>
+                  <span className="font-medium text-primary text-right">
+                    {topicScopeLabel}
+                  </span>
+                </div>
+                <div className="py-2.5 flex items-center justify-between gap-4">
+                  <span className="text-secondary">Length</span>
+                  <span className="font-mono font-medium text-primary">
+                    {count} Questions
+                  </span>
+                </div>
+                <div className="py-2.5 flex items-center justify-between gap-4">
+                  <span className="text-secondary">Difficulty</span>
+                  <span className="font-medium text-primary">
+                    {difficultyLabel}
+                  </span>
+                </div>
+                <div className="py-2.5 flex items-center justify-between gap-4">
+                  <span className="text-secondary">Mode</span>
+                  <span className="font-medium text-primary">{modeLabel}</span>
+                </div>
+                {mode === "jd" && activeJd && (
+                  <div className="py-2.5 flex items-start justify-between gap-4">
+                    <span className="text-secondary shrink-0">Role</span>
+                    <span className="font-medium text-accent text-right">
+                      {activeJd.breakdown.role_title}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="p-3.5 rounded border border-subtle bg-page space-y-1.5">
+                <div className="font-mono text-[11px] uppercase tracking-wider text-secondary">
+                  What to Expect
+                </div>
+                <p className="text-xs text-primary leading-relaxed">
+                  Real-world QA scenarios, optional voice input, one targeted
+                  follow-up when needed, and a model answer with key takeaways.
                 </p>
               </div>
 
-              <div className="divide-y divide-subtle border border-subtle rounded">
-                {completedItems.map(({ concept, rating }) => {
-                  const badgeColor =
-                    rating === "solid"
-                      ? "text-solid border-solid/30"
-                      : rating === "shaky"
-                      ? "text-shaky border-shaky/30"
-                      : "text-missed border-missed/30";
+              <button
+                type="button"
+                disabled={mode === "jd" && savedJds.length === 0}
+                onClick={handleLaunchSession}
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded bg-accent hover:bg-accent-hover text-white text-sm font-medium transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                <span>Start Interview Session</span>
+                <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
+              </button>
+            </aside>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // COMPLETE VIEW
+  if (phase === "complete") {
+    return (
+      <div className="min-h-[calc(100vh-4rem)] bg-page p-4 sm:p-6 lg:p-8">
+        <div className="max-w-3xl mx-auto bg-surface border border-subtle rounded-md p-6 space-y-5">
+          <div>
+            <h1 className="text-lg font-semibold text-primary">
+              Session Complete
+            </h1>
+            <p className="text-sm text-secondary mt-1">
+              Your practice ratings have been saved locally in your browser.
+            </p>
+          </div>
+
+          <div className="divide-y divide-subtle border border-subtle rounded">
+            {completedItems.map(({ concept, rating }) => {
+              const badgeColor =
+                rating === "solid"
+                  ? "text-solid border-solid/30"
+                  : rating === "shaky"
+                  ? "text-shaky border-shaky/30"
+                  : "text-missed border-missed/30";
+              return (
+                <div
+                  key={concept.concept_id}
+                  className="px-4 py-3 flex items-center justify-between gap-3"
+                >
+                  <div>
+                    <div className="text-sm font-medium text-primary">
+                      {concept.title}
+                    </div>
+                    <div className="font-mono text-[11px] text-secondary mt-0.5">
+                      {TOPIC_LABELS[concept.topic]} / {concept.subtopic}
+                    </div>
+                  </div>
+                  <span
+                    className={`font-mono text-[11px] uppercase px-2 py-0.5 rounded border ${badgeColor}`}
+                  >
+                    {rating}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={handleLaunchSession}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded bg-accent hover:bg-accent-hover text-white text-sm font-medium transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Start Another Session</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleChangeSetup}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded border border-subtle bg-surface hover:bg-page text-sm font-medium text-primary transition-colors cursor-pointer"
+            >
+              <span>Change Setup</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ACTIVE 3-PANE INTERVIEW SESSION
+  const answeredIds = new Set(completedItems.map((c) => c.concept.concept_id));
+  const activeSource = evaluation?.source_reference ?? currentConcept?.source;
+  const showPdfSource =
+    activeSource &&
+    (activeSource.type === "user_pdf" || activeSource.page_number !== null);
+
+  return (
+    <div className="min-h-[calc(100vh-4rem)] flex flex-col">
+      {/* Mobile / Tablet Question Switcher */}
+      <div className="lg:hidden border-b border-subtle bg-page px-4 py-3 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={handleChangeSetup}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-subtle bg-surface text-xs font-medium text-primary cursor-pointer"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={1.5} />
+            <span>Change Setup</span>
+          </button>
+
+          {ttsSupported && (
+            <button
+              type="button"
+              onClick={handleToggleTts}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border text-xs font-medium cursor-pointer ${
+                ttsEnabled
+                  ? "border-accent text-accent bg-accent-tint"
+                  : "border-subtle bg-surface text-secondary"
+              }`}
+            >
+              {ttsEnabled ? (
+                <Volume2 className="w-3.5 h-3.5" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5" />
+              )}
+              <span>{ttsEnabled ? "Voice On" : "Voice Off"}</span>
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 overflow-x-auto overflow-y-hidden pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+          {queue.map((item, idx) => {
+            const isCurrent = idx === currentIndex;
+            const isDone = answeredIds.has(item.concept_id);
+            return (
+              <div
+                key={item.concept_id}
+                className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded border font-mono text-xs ${
+                  isCurrent
+                    ? "border-accent bg-accent-tint text-accent font-semibold"
+                    : isDone
+                    ? "border-subtle bg-surface text-accent"
+                    : "border-subtle bg-surface text-secondary"
+                }`}
+              >
+                {isDone && <Check className="w-3 h-3" strokeWidth={2} />}
+                <span>Q{idx + 1}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 3-Pane Desktop Grid */}
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[19%_39%_42%] lg:divide-x divide-subtle">
+        {/* Left Pane: Session Questions */}
+        <aside className="hidden lg:flex flex-col justify-between bg-page p-4">
+          <div className="space-y-4">
+            <button
+              type="button"
+              onClick={handleChangeSetup}
+              className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded border border-subtle bg-surface hover:bg-page text-xs font-medium text-primary transition-colors cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={1.5} />
+              <span>Change Setup</span>
+            </button>
+
+            <div className="space-y-2">
+              <div className="font-mono text-[11px] uppercase tracking-wider text-secondary px-1">
+                Session Questions
+              </div>
+              <div className="space-y-1">
+                {queue.map((item, idx) => {
+                  const isCurrent = idx === currentIndex;
+                  const isDone = answeredIds.has(item.concept_id);
                   return (
                     <div
-                      key={concept.concept_id}
-                      className="px-4 py-3 flex items-center justify-between gap-3"
+                      key={item.concept_id}
+                      className={`px-3 py-2.5 rounded-r border-l-2 transition-colors ${
+                        isCurrent
+                          ? "bg-accent-tint border-accent"
+                          : "border-transparent"
+                      }`}
                     >
-                      <div>
-                        <div className="text-sm font-medium text-primary">
-                          {concept.title}
-                        </div>
-                        <div className="font-mono text-[11px] text-secondary mt-0.5">
-                          {TOPIC_LABELS[concept.topic]} / {concept.subtopic}
-                        </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`font-mono text-xs ${
+                            isCurrent
+                              ? "text-accent font-semibold"
+                              : "text-secondary"
+                          }`}
+                        >
+                          Q{idx + 1}
+                        </span>
+                        {isDone && (
+                          <Check
+                            className="w-3.5 h-3.5 text-accent shrink-0"
+                            strokeWidth={2}
+                          />
+                        )}
                       </div>
-                      <span
-                        className={`font-mono text-[11px] uppercase px-2 py-0.5 rounded border ${badgeColor}`}
-                      >
-                        {rating}
-                      </span>
+                      <div className="text-xs font-medium text-primary mt-0.5 line-clamp-2">
+                        {item.title}
+                      </div>
                     </div>
                   );
                 })}
               </div>
+            </div>
+          </div>
 
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={startNewSession}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded bg-accent hover:bg-accent-hover text-white text-sm font-medium transition-colors cursor-pointer"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  <span>Start Another Session</span>
-                </button>
-                <Link
-                  href="/"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded border border-subtle bg-surface hover:bg-page text-sm font-medium text-primary transition-colors"
-                >
-                  <span>Return to Dashboard</span>
-                </Link>
-              </div>
-            </section>
-          ) : (
-            currentConcept && (
-              <div className="space-y-5">
-                {/* Concept Metadata Strip */}
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-[11px] px-2 py-0.5 rounded border border-subtle bg-surface text-primary">
+          <div className="pt-4 border-t border-subtle px-1">
+            <div className="font-mono text-[10px] uppercase tracking-wider text-secondary">
+              Scope
+            </div>
+            <div className="text-xs text-primary mt-0.5 truncate">
+              {topicScopeLabel}
+            </div>
+          </div>
+        </aside>
+
+        {/* Middle Pane: Question & Candidate Answer */}
+        <section className="bg-surface p-5 sm:p-6 lg:p-8 flex flex-col justify-between gap-6">
+          {currentConcept && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                  <span className="px-2 py-0.5 rounded border border-subtle bg-page text-primary">
                     {TOPIC_LABELS[currentConcept.topic]}
                   </span>
-                  <span className="font-mono text-[11px] px-2 py-0.5 rounded border border-subtle bg-surface text-secondary">
-                    {currentConcept.subtopic}
+                  <span className="px-2 py-0.5 rounded border border-subtle bg-page text-secondary uppercase">
+                    {currentConcept.difficulty === "easy"
+                      ? "Core"
+                      : currentConcept.difficulty === "medium"
+                      ? "Intermediate"
+                      : "Advanced"}
                   </span>
-                  <span className="font-mono text-[11px] px-2 py-0.5 rounded border border-subtle bg-surface text-secondary uppercase">
-                    {currentConcept.difficulty}
-                  </span>
-                  {currentConcept.is_core && (
-                    <span className="font-mono text-[11px] px-2 py-0.5 rounded border border-accent/40 bg-accent/5 text-accent">
-                      CORE
-                    </span>
-                  )}
                 </div>
 
-                {/* Interviewer Transcript Block */}
-                <section className="bg-surface border border-subtle rounded-md p-5 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-[11px] uppercase tracking-wider text-accent font-medium">
-                      Interviewer
-                    </span>
-                    <span className="font-mono text-[11px] text-secondary">
-                      {currentConcept.title}
-                    </span>
-                  </div>
-
-                  {phase === "loading_question" ? (
-                    <div className="flex items-center gap-2 text-sm text-secondary py-3">
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Generating real-world scenario question...</span>
-                    </div>
-                  ) : (
-                    <p className="text-[15px] leading-relaxed text-primary whitespace-pre-wrap">
-                      {question || "Could not load question. Check your API key in .env.local."}
-                    </p>
-                  )}
-
-                  {currentConcept.freshness?.status === "outdated" &&
-                    currentConcept.freshness.conflict_note && (
-                      <div className="mt-2 px-3 py-2.5 rounded border border-[#B45309] bg-[#FFFBEB] flex items-start gap-2 text-xs">
-                        <AlertTriangle className="w-3.5 h-3.5 text-[#B45309] shrink-0 mt-0.5" />
-                        <div>
-                          <div className="font-mono text-[11px] font-semibold text-[#B45309]">
-                            Outdated Note Detected
-                          </div>
-                          <p className="text-primary mt-0.5">
-                            {currentConcept.freshness.conflict_note}
-                          </p>
-                        </div>
-                      </div>
+                {ttsSupported && (
+                  <button
+                    type="button"
+                    onClick={handleToggleTts}
+                    className={`hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-xs font-medium transition-colors cursor-pointer ${
+                      ttsEnabled
+                        ? "border-accent text-accent bg-accent-tint"
+                        : "border-subtle bg-surface text-secondary hover:text-primary"
+                    }`}
+                  >
+                    {ttsEnabled ? (
+                      <Volume2 className="w-3.5 h-3.5" />
+                    ) : (
+                      <VolumeX className="w-3.5 h-3.5" />
                     )}
-                </section>
+                    <span>{ttsEnabled ? "Voice On" : "Voice Off"}</span>
+                  </button>
+                )}
+              </div>
 
-                {/* Candidate Initial Answer Block */}
-                {(phase === "answering" ||
-                  phase === "loading_followup" ||
-                  phase === "followup_answering" ||
-                  phase === "loading_evaluation" ||
-                  phase === "evaluated") && (
-                  <section className="bg-surface border border-subtle rounded-md p-5 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-[11px] uppercase tracking-wider text-secondary font-medium">
-                        Candidate
-                      </span>
-                      {phase === "answering" && speechSupported && (
+              {error && (
+                <div className="p-3 rounded border border-missed/40 bg-page flex items-start gap-2 text-xs text-missed">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              {/* Question Block */}
+              <div className="space-y-2">
+                <div className="font-mono text-[11px] uppercase tracking-wider text-accent">
+                  Interviewer Question
+                </div>
+                {phase === "loading_question" ? (
+                  <div className="flex items-center gap-2 text-sm text-secondary py-4">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Preparing scenario question...</span>
+                  </div>
+                ) : (
+                  <h2 className="text-base sm:text-[17px] font-medium text-primary leading-relaxed whitespace-pre-wrap">
+                    {question ||
+                      "Could not load question. Check your API key in .env.local."}
+                  </h2>
+                )}
+              </div>
+
+              {/* Answer Input Area */}
+              <div className="space-y-3 pt-2">
+                <label className="block font-mono text-[11px] uppercase tracking-wider text-secondary">
+                  Your Answer
+                </label>
+
+                {phase === "answering" ? (
+                  <>
+                    <textarea
+                      value={userAnswer}
+                      onChange={(e) => setUserAnswer(e.target.value)}
+                      rows={6}
+                      placeholder="Explain your approach, trade-offs, and exact tools or methods..."
+                      className="w-full rounded border border-subtle bg-page p-3.5 text-base sm:text-sm text-primary placeholder:text-secondary focus:outline-none focus:border-accent leading-relaxed"
+                    />
+                    {isListening &&
+                      activeField === "initial" &&
+                      interimTranscript && (
+                        <div className="font-mono text-xs text-secondary px-3 py-2 rounded bg-page border border-subtle">
+                          Listening: {interimTranscript}
+                        </div>
+                      )}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <div className="flex items-center gap-2">
+                        {speechSupported && (
+                          <button
+                            type="button"
+                            onClick={() => toggleMic("initial")}
+                            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded border text-xs font-medium transition-colors cursor-pointer ${
+                              isListening && activeField === "initial"
+                                ? "border-missed text-missed bg-missed/5"
+                                : "border-subtle bg-surface text-primary hover:bg-page"
+                            }`}
+                          >
+                            {isListening && activeField === "initial" ? (
+                              <>
+                                <MicOff className="w-3.5 h-3.5" />
+                                <span>Stop Mic</span>
+                              </>
+                            ) : (
+                              <>
+                                <Mic className="w-3.5 h-3.5" />
+                                <span>Voice Input</span>
+                              </>
+                            )}
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => toggleMic("initial")}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-xs font-medium transition-colors cursor-pointer ${
-                            isListening && activeField === "initial"
-                              ? "border-missed text-missed bg-missed/5"
-                              : "border-subtle bg-page text-primary hover:bg-surface"
-                          }`}
+                          onClick={handleSkipQuestion}
+                          className="px-3 py-2 rounded border border-subtle bg-surface hover:bg-page text-xs font-medium text-secondary hover:text-primary transition-colors cursor-pointer"
                         >
-                          {isListening && activeField === "initial" ? (
-                            <>
-                              <MicOff className="w-3.5 h-3.5" />
-                              <span>Stop Mic</span>
-                            </>
-                          ) : (
-                            <>
-                              <Mic className="w-3.5 h-3.5" />
-                              <span>Speak Answer</span>
-                            </>
-                          )}
+                          Skip
                         </button>
-                      )}
-                    </div>
+                      </div>
 
-                    {phase === "answering" ? (
+                      <button
+                        type="button"
+                        disabled={!userAnswer.trim() || !question}
+                        onClick={handleSubmitInitialAnswer}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent hover:bg-accent-hover text-white text-xs font-medium transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                      >
+                        <span>Submit Answer</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="p-3.5 rounded border border-subtle bg-page text-sm text-primary leading-relaxed whitespace-pre-wrap">
+                    {userAnswer || "(No answer submitted)"}
+                  </div>
+                )}
+              </div>
+
+              {/* Follow-up Block */}
+              {phase === "loading_followup" && (
+                <div className="flex items-center gap-2 text-xs text-secondary pt-2">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Reviewing your answer for follow-up...</span>
+                </div>
+              )}
+
+              {followupQuestion &&
+                (phase === "followup_answering" ||
+                  phase === "loading_evaluation" ||
+                  phase === "evaluated") && (
+                  <div className="pt-4 border-t border-subtle space-y-3">
+                    <div className="font-mono text-[11px] uppercase tracking-wider text-accent">
+                      Follow-up Question
+                    </div>
+                    <p className="text-sm font-medium text-primary leading-relaxed">
+                      {followupQuestion}
+                    </p>
+
+                    {phase === "followup_answering" ? (
                       <>
                         <textarea
-                          value={userAnswer}
-                          onChange={(e) => setUserAnswer(e.target.value)}
-                          rows={5}
-                          placeholder="Explain your approach, trade-offs, and exact tools or methods..."
-                          className="w-full rounded border border-subtle bg-page p-3 text-sm text-primary placeholder:text-secondary focus:outline-none focus:border-accent"
+                          value={followupAnswer}
+                          onChange={(e) => setFollowupAnswer(e.target.value)}
+                          rows={4}
+                          placeholder="Address the follow-up..."
+                          className="w-full rounded border border-subtle bg-page p-3 text-base sm:text-sm text-primary placeholder:text-secondary focus:outline-none focus:border-accent"
                         />
                         {isListening &&
-                          activeField === "initial" &&
+                          activeField === "followup" &&
                           interimTranscript && (
-                            <div className="font-mono text-xs text-secondary px-2 py-1.5 rounded bg-page border border-subtle">
+                            <div className="font-mono text-xs text-secondary px-3 py-2 rounded bg-page border border-subtle">
                               Listening: {interimTranscript}
                             </div>
                           )}
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="font-mono text-[11px] text-secondary">
-                            {speechSupported
-                              ? "Voice or text input supported"
-                              : "Text input mode (Web Speech API unavailable)"}
-                          </span>
-                          <button
-                            type="button"
-                            disabled={!userAnswer.trim() || !question}
-                            onClick={handleSubmitInitialAnswer}
-                            className="inline-flex items-center gap-2 px-4 py-2 rounded bg-accent hover:bg-accent-hover text-white text-xs font-medium transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-                          >
-                            <Send className="w-3.5 h-3.5" />
-                            <span>Submit Answer</span>
-                          </button>
-                        </div>
-                      </>
-                    ) : (
-                      <p className="text-sm leading-relaxed text-primary whitespace-pre-wrap">
-                        {userAnswer}
-                      </p>
-                    )}
-                  </section>
-                )}
-
-                {/* Loading Follow-up */}
-                {phase === "loading_followup" && (
-                  <div className="bg-surface border border-subtle rounded-md p-4 flex items-center gap-2 text-sm text-secondary">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Reviewing your answer for follow-up...</span>
-                  </div>
-                )}
-
-                {/* Follow-up Block */}
-                {followupQuestion &&
-                  (phase === "followup_answering" ||
-                    phase === "loading_evaluation" ||
-                    phase === "evaluated") && (
-                    <section className="bg-surface border border-subtle rounded-md p-5 space-y-4">
-                      <div className="space-y-1.5">
-                        <span className="font-mono text-[11px] uppercase tracking-wider text-accent font-medium">
-                          Interviewer Follow-up
-                        </span>
-                        <p className="text-[15px] leading-relaxed text-primary whitespace-pre-wrap">
-                          {followupQuestion}
-                        </p>
-                      </div>
-
-                      <div className="pt-3 border-t border-subtle space-y-3">
-                        <div className="flex items-center justify-between">
-                          <span className="font-mono text-[11px] uppercase tracking-wider text-secondary font-medium">
-                            Candidate Follow-up
-                          </span>
-                          {phase === "followup_answering" &&
-                            speechSupported && (
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            {speechSupported && (
                               <button
                                 type="button"
                                 onClick={() => toggleMic("followup")}
-                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-xs font-medium transition-colors cursor-pointer ${
-                                  isListening &&
-                                  activeField === "followup"
+                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded border text-xs font-medium cursor-pointer ${
+                                  isListening && activeField === "followup"
                                     ? "border-missed text-missed bg-missed/5"
-                                    : "border-subtle bg-page text-primary hover:bg-surface"
+                                    : "border-subtle bg-surface text-primary hover:bg-page"
                                 }`}
                               >
                                 {isListening && activeField === "followup" ? (
@@ -683,219 +1169,229 @@ export function InterviewClient({
                                 ) : (
                                   <>
                                     <Mic className="w-3.5 h-3.5" />
-                                    <span>Speak Follow-up</span>
+                                    <span>Voice Input</span>
                                   </>
                                 )}
                               </button>
                             )}
+                            <button
+                              type="button"
+                              onClick={handleSubmitFollowup}
+                              className="px-3 py-1.5 rounded border border-subtle bg-surface hover:bg-page text-xs font-medium text-secondary hover:text-primary cursor-pointer"
+                            >
+                              Skip Follow-up
+                            </button>
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={!followupAnswer.trim()}
+                            onClick={handleSubmitFollowup}
+                            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded bg-accent hover:bg-accent-hover text-white text-xs font-medium cursor-pointer disabled:opacity-45"
+                          >
+                            <span>Submit Follow-up</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
                         </div>
-
-                        {phase === "followup_answering" ? (
-                          <>
-                            <textarea
-                              value={followupAnswer}
-                              onChange={(e) => setFollowupAnswer(e.target.value)}
-                              rows={3}
-                              placeholder="Address the follow-up question..."
-                              className="w-full rounded border border-subtle bg-page p-3 text-sm text-primary placeholder:text-secondary focus:outline-none focus:border-accent"
-                            />
-                            {isListening &&
-                              activeField === "followup" &&
-                              interimTranscript && (
-                                <div className="font-mono text-xs text-secondary px-2 py-1.5 rounded bg-page border border-subtle">
-                                  Listening: {interimTranscript}
-                                </div>
-                              )}
-                            <div className="flex items-center justify-end gap-2">
-                              <button
-                                type="button"
-                                onClick={handleSubmitFollowup}
-                                className="px-3 py-1.5 rounded border border-subtle bg-surface hover:bg-page text-xs font-medium text-secondary hover:text-primary transition-colors cursor-pointer"
-                              >
-                                Skip to Evaluation
-                              </button>
-                              <button
-                                type="button"
-                                disabled={!followupAnswer.trim()}
-                                onClick={handleSubmitFollowup}
-                                className="inline-flex items-center gap-2 px-4 py-1.5 rounded bg-accent hover:bg-accent-hover text-white text-xs font-medium transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-                              >
-                                <Send className="w-3.5 h-3.5" />
-                                <span>Submit Follow-up</span>
-                              </button>
-                            </div>
-                          </>
-                        ) : (
-                          <p className="text-sm leading-relaxed text-primary whitespace-pre-wrap">
-                            {followupAnswer || "(Skipped follow-up)"}
-                          </p>
-                        )}
+                      </>
+                    ) : (
+                      <div className="p-3 rounded border border-subtle bg-page text-sm text-primary whitespace-pre-wrap">
+                        {followupAnswer || "(Skipped follow-up)"}
                       </div>
-                    </section>
-                  )}
+                    )}
+                  </div>
+                )}
+            </div>
+          )}
+        </section>
 
-                {/* Loading Evaluation */}
-                {phase === "loading_evaluation" && (
-                  <div className="bg-surface border border-subtle rounded-md p-4 flex items-center gap-2 text-sm text-secondary">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Evaluating against key points...</span>
+        {/* Right Pane: Feedback & Explanation */}
+        <section className="bg-surface p-5 sm:p-6 lg:p-8 space-y-5">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-subtle">
+            <span className="font-mono text-[11px] uppercase tracking-wider text-secondary">
+              Feedback &amp; Explanation
+            </span>
+            {phase === "evaluated" && evaluation && (
+              <span
+                className={`font-mono text-xs px-2.5 py-0.5 rounded border ${
+                  evaluation.verdict === "Solid"
+                    ? "text-solid border-solid/30 bg-solid/5"
+                    : evaluation.verdict === "Partially Correct"
+                    ? "text-shaky border-shaky/30 bg-shaky/5"
+                    : "text-missed border-missed/30 bg-missed/5"
+                }`}
+              >
+                {evaluation.verdict}
+              </span>
+            )}
+          </div>
+
+          {phase === "loading_evaluation" ? (
+            <div className="flex items-center gap-2 text-sm text-secondary py-6">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Evaluating your answer...</span>
+            </div>
+          ) : phase === "evaluated" && evaluation ? (
+            <div className="space-y-5">
+              {/* What You Got Right / What to Improve */}
+              <div className="grid grid-cols-1 gap-3">
+                <div className="p-3.5 rounded border border-subtle bg-page space-y-1.5">
+                  <div className="font-mono text-[11px] uppercase tracking-wider text-solid">
+                    What You Got Right
+                  </div>
+                  {evaluation.what_you_got_right.length > 0 ? (
+                    <ul className="space-y-1 text-xs text-primary leading-relaxed">
+                      {evaluation.what_you_got_right.map((pt, i) => (
+                        <li key={i} className="flex items-start gap-2">
+                          <Check className="w-3.5 h-3.5 text-solid shrink-0 mt-0.5" />
+                          <span>{pt}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-xs text-secondary">
+                      No core points clearly demonstrated in this attempt.
+                    </p>
+                  )}
+                </div>
+
+                <div className="p-3.5 rounded border border-subtle bg-page space-y-1.5">
+                  <div className="font-mono text-[11px] uppercase tracking-wider text-missed">
+                    What to Improve
+                  </div>
+                  {evaluation.what_was_missing.length > 0 ? (
+                    <ul className="space-y-1 text-xs text-primary leading-relaxed">
+                      {evaluation.what_was_missing.map((pt, i) => (
+                        <li key={i} className="flex items-start gap-2">
+                          <span className="font-mono text-missed shrink-0">
+                            -
+                          </span>
+                          <span>{pt}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-xs text-secondary">
+                      All core points covered.
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Concept Explained */}
+              {evaluation.concept_explanation && (
+                <div className="space-y-1.5">
+                  <div className="font-mono text-[11px] uppercase tracking-wider text-secondary">
+                    Concept Explained
+                  </div>
+                  <div className="text-sm text-primary leading-[1.7] whitespace-pre-line">
+                    {evaluation.concept_explanation}
+                  </div>
+                </div>
+              )}
+
+              {/* Model Answer */}
+              {evaluation.model_answer && (
+                <div className="p-4 rounded-md border border-subtle bg-page space-y-2">
+                  <div className="font-mono text-[11px] uppercase tracking-wider text-accent">
+                    Model Answer
+                  </div>
+                  <div className="space-y-2">
+                    {renderFormattedText(evaluation.model_answer)}
+                  </div>
+                </div>
+              )}
+
+              {/* Key Takeaways */}
+              {evaluation.key_takeaways.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="font-mono text-[11px] uppercase tracking-wider text-secondary">
+                    Key Takeaways
+                  </div>
+                  <ul className="space-y-1 text-xs text-primary leading-relaxed">
+                    {evaluation.key_takeaways.map((tk, i) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <span className="font-mono text-accent shrink-0">
+                          •
+                        </span>
+                        <span>{tk}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* PDF Source Citation (no .md filenames) */}
+              {showPdfSource && activeSource && (
+                <div className="flex items-center gap-2 font-mono text-xs text-secondary bg-page px-3 py-2 rounded border border-subtle">
+                  <FileText className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    Source: {activeSource.file_name}
+                    {activeSource.page_number !== null
+                      ? ` — Page ${activeSource.page_number}`
+                      : ""}
+                  </span>
+                </div>
+              )}
+
+              {currentConcept?.freshness?.status === "outdated" &&
+                currentConcept.freshness.conflict_note && (
+                  <div className="px-3 py-2.5 rounded border border-[#B45309] bg-[#FFFBEB] flex items-start gap-2 text-xs">
+                    <AlertTriangle className="w-3.5 h-3.5 text-[#B45309] shrink-0 mt-0.5" />
+                    <div>
+                      <div className="font-mono text-[11px] font-semibold text-[#B45309]">
+                        Outdated Note Detected
+                      </div>
+                      <p className="text-primary mt-0.5">
+                        {currentConcept.freshness.conflict_note}
+                      </p>
+                    </div>
                   </div>
                 )}
 
-                {/* Evaluation & Self-Rating Block */}
-                {phase === "evaluated" && evaluation && (
-                  <section className="bg-surface border border-subtle rounded-md p-5 space-y-5">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-subtle">
-                      <div>
-                        <span className="font-mono text-[11px] uppercase tracking-wider text-secondary">
-                          Evaluation & Source Reference
-                        </span>
-                        <h2 className="text-base font-semibold text-primary mt-0.5">
-                          {evaluation.score_summary}
-                        </h2>
-                      </div>
-                      <span
-                        className={`font-mono text-xs uppercase px-2.5 py-1 rounded border self-start sm:self-auto ${
-                          evaluation.accuracy_rating === "solid"
-                            ? "text-solid border-solid/30 bg-solid/5"
-                            : evaluation.accuracy_rating === "shaky"
-                            ? "text-shaky border-shaky/30 bg-shaky/5"
-                            : "text-missed border-missed/30 bg-missed/5"
-                        }`}
-                      >
-                        Suggested: {evaluation.accuracy_rating}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="p-3.5 rounded border border-subtle bg-page space-y-2">
-                        <div className="font-mono text-[11px] uppercase tracking-wider text-solid">
-                          Covered Points
-                        </div>
-                        {evaluation.covered_points.length > 0 ? (
-                          <ul className="space-y-1.5 text-xs text-primary">
-                            {evaluation.covered_points.map((pt, i) => (
-                              <li key={i} className="flex items-start gap-2">
-                                <Check className="w-3.5 h-3.5 text-solid shrink-0 mt-0.5" />
-                                <span>{pt}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <p className="text-xs text-secondary">
-                            None clearly demonstrated.
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="p-3.5 rounded border border-subtle bg-page space-y-2">
-                        <div className="font-mono text-[11px] uppercase tracking-wider text-missed">
-                          Missed Points
-                        </div>
-                        {evaluation.missed_points.length > 0 ? (
-                          <ul className="space-y-1.5 text-xs text-primary">
-                            {evaluation.missed_points.map((pt, i) => (
-                              <li key={i} className="flex items-start gap-2">
-                                <span className="font-mono text-missed shrink-0">
-                                  -
-                                </span>
-                                <span>{pt}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <p className="text-xs text-secondary">
-                            All core points covered.
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    {evaluation.feedback && (
-                      <p className="text-sm text-primary leading-relaxed">
-                        {evaluation.feedback}
-                      </p>
-                    )}
-
-                    {/* Source Reference & Outdated Callout */}
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2 font-mono text-xs text-secondary bg-page px-3 py-2 rounded border border-subtle">
-                        <FileText className="w-3.5 h-3.5 shrink-0" />
-                        <span>
-                          Review source: {currentConcept.source.file_name}
-                          {currentConcept.source.page_number !== null
-                            ? ` — Page ${currentConcept.source.page_number}`
-                            : " (Seed Curriculum)"}
-                        </span>
-                      </div>
-
-                      {currentConcept.freshness?.status === "outdated" &&
-                        currentConcept.freshness.conflict_note && (
-                          <div className="px-3 py-2.5 rounded border border-[#B45309] bg-[#FFFBEB] flex items-start gap-2 text-xs">
-                            <AlertTriangle className="w-3.5 h-3.5 text-[#B45309] shrink-0 mt-0.5" />
-                            <div>
-                              <div className="font-mono text-[11px] font-semibold text-[#B45309]">
-                                Outdated Note Detected
-                              </div>
-                              <p className="text-primary mt-0.5">
-                                {currentConcept.freshness.conflict_note}
-                              </p>
-                            </div>
-                          </div>
-                        )}
-                    </div>
-
-                    {/* Self-Rating Confirmation */}
-                    <div className="pt-3 border-t border-subtle space-y-2.5">
-                      <div className="font-mono text-[11px] uppercase tracking-wider text-secondary">
-                        Confirm Self-Rating to Update Cooldown
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                        <button
-                          type="button"
-                          onClick={() => handleConfirmRating("solid")}
-                          className="px-3.5 py-2.5 rounded border border-solid/40 bg-surface hover:bg-solid/5 text-left transition-colors cursor-pointer"
-                        >
-                          <div className="text-xs font-semibold text-solid">
-                            Solid
-                          </div>
-                          <div className="font-mono text-[11px] text-secondary mt-0.5">
-                            7-day cooldown
-                          </div>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleConfirmRating("shaky")}
-                          className="px-3.5 py-2.5 rounded border border-shaky/40 bg-surface hover:bg-shaky/5 text-left transition-colors cursor-pointer"
-                        >
-                          <div className="text-xs font-semibold text-shaky">
-                            Shaky
-                          </div>
-                          <div className="font-mono text-[11px] text-secondary mt-0.5">
-                            24-hour cooldown
-                          </div>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleConfirmRating("missed")}
-                          className="px-3.5 py-2.5 rounded border border-missed/40 bg-surface hover:bg-missed/5 text-left transition-colors cursor-pointer"
-                        >
-                          <div className="text-xs font-semibold text-missed">
-                            Missed
-                          </div>
-                          <div className="font-mono text-[11px] text-secondary mt-0.5">
-                            Review immediately
-                          </div>
-                        </button>
-                      </div>
-                    </div>
-                  </section>
-                )}
+              {/* Confirm Rating & Advance */}
+              <div className="pt-4 border-t border-subtle space-y-2.5">
+                <div className="font-mono text-[11px] uppercase tracking-wider text-secondary">
+                  Rate Confidence &amp; Continue
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmRating("solid")}
+                    className="px-3 py-2 rounded border border-solid/40 bg-surface hover:bg-solid/5 text-center text-xs font-semibold text-solid transition-colors cursor-pointer"
+                  >
+                    Solid
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmRating("shaky")}
+                    className="px-3 py-2 rounded border border-shaky/40 bg-surface hover:bg-shaky/5 text-center text-xs font-semibold text-shaky transition-colors cursor-pointer"
+                  >
+                    Shaky
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleConfirmRating("missed")}
+                    className="px-3 py-2 rounded border border-missed/40 bg-surface hover:bg-missed/5 text-center text-xs font-semibold text-missed transition-colors cursor-pointer"
+                  >
+                    Missed
+                  </button>
+                </div>
               </div>
-            )
+            </div>
+          ) : (
+            <div className="py-12 text-center space-y-2">
+              <p className="text-sm font-medium text-primary">
+                Submit your answer to view feedback
+              </p>
+              <p className="text-xs text-secondary max-w-xs mx-auto leading-relaxed">
+                You will receive a breakdown of what you covered, missed edge
+                cases, a plain-English concept explanation, and a model answer.
+              </p>
+            </div>
           )}
-        </div>
-      </main>
+        </section>
+      </div>
     </div>
   );
 }
