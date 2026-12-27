@@ -82,12 +82,17 @@ export interface TopicReadiness {
 
 export type InterviewMode = "ask" | "followup" | "evaluate";
 
+export type EvaluationVerdict = "Solid" | "Partially Correct" | "Needs Work";
+
 export interface InterviewEvaluation {
+  verdict: EvaluationVerdict;
   accuracy_rating: Rating;
-  score_summary: string;
-  covered_points: string[];
-  missed_points: string[];
-  feedback: string;
+  what_you_got_right: string[];
+  what_was_missing: string[];
+  concept_explanation: string;
+  model_answer: string;
+  key_takeaways: string[];
+  source_reference?: Concept["source"];
 }
 
 export interface SyncMeta {
