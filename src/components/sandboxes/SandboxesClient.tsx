@@ -1,25 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { AppSidebar } from "@/components/AppSidebar";
 import { ManualDrillsTab } from "@/components/sandboxes/ManualDrillsTab";
 import { SpotBugTab } from "@/components/sandboxes/SpotBugTab";
 import { SqlRunnerTab } from "@/components/sandboxes/SqlRunnerTab";
-import {
-  computeTopicReadiness,
-  getAllConcepts,
-  loadProgress,
-} from "@/lib/storage";
 import type {
   BugChallenge,
   Concept,
   ManualDrill,
-  ProgressMap,
   SyncMeta,
 } from "@/types/schema";
 
 interface SandboxesClientProps {
-  staticConcepts: Concept[];
+  staticConcepts?: Concept[];
   syncMeta?: SyncMeta;
   bugChallenges: BugChallenge[];
   manualDrills: ManualDrill[];
@@ -28,34 +22,14 @@ interface SandboxesClientProps {
 type SandboxTab = "sql" | "bug" | "manual";
 
 export function SandboxesClient({
-  staticConcepts,
   bugChallenges,
   manualDrills,
 }: SandboxesClientProps) {
   const [activeTab, setActiveTab] = useState<SandboxTab>("sql");
-  const [concepts, setConcepts] = useState<Concept[]>(staticConcepts);
-  const [progress, setProgress] = useState<ProgressMap>({});
-
-  useEffect(() => {
-    let cancelled = false;
-    queueMicrotask(() => {
-      if (cancelled) return;
-      setConcepts(getAllConcepts(staticConcepts));
-      setProgress(loadProgress());
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [staticConcepts]);
-
-  const readiness = useMemo(
-    () => computeTopicReadiness(concepts, progress),
-    [concepts, progress]
-  );
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-page">
-      <AppSidebar readiness={readiness} />
+      <AppSidebar />
 
       <main className="flex-1 px-5 py-7 md:px-10 md:py-9">
         <div className="max-w-[860px] mx-auto space-y-6">

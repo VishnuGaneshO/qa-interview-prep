@@ -27,7 +27,6 @@ import {
   type SpeechController,
 } from "@/lib/speech";
 import {
-  computeTopicReadiness,
   getAllConcepts,
   loadProgress,
   loadSessionConfig,
@@ -129,11 +128,6 @@ export function InterviewClient({
   const [activeField, setActiveField] = useState<"initial" | "followup">("initial");
   const [interimTranscript, setInterimTranscript] = useState("");
   const recognizerRef = useRef<SpeechController | null>(null);
-
-  const readiness = useMemo(
-    () => computeTopicReadiness(concepts, progress),
-    [concepts, progress]
-  );
 
   const currentConcept = queue[currentIndex] ?? null;
 
@@ -407,7 +401,7 @@ export function InterviewClient({
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-page">
-      <AppSidebar readiness={readiness} concepts={concepts} syncMeta={syncMeta} />
+      <AppSidebar />
 
       <main className="flex-1 px-5 py-7 md:px-10 md:py-9">
         <div className="max-w-[860px] mx-auto space-y-6">
