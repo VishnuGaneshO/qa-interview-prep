@@ -135,3 +135,30 @@ export interface StudyAnswer {
   concept_explanation: string;
   key_points: string[];
 }
+
+export interface JdBreakdown {
+  role_title: string;
+  seniority_level: string;
+  summary: string;
+  core_skills: string[];
+  tools_and_stack: string[];
+  focus_areas: string[];
+}
+
+export interface JdQaItem {
+  question: string;
+  category: string;
+  why_asked: string;
+  model_answer: string;
+  concept_explanation: string;
+  key_takeaways: string[];
+}
+
+export interface SavedJdAnalysis {
+  id: string;
+  label: string;
+  created_at: string;
+  question_count: number;
+  breakdown: JdBreakdown;
+  questions: JdQaItem[];
+}
