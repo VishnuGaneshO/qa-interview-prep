@@ -191,16 +191,7 @@ export function DashboardClient({
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-page">
-      <AppSidebar
-        readiness={readiness}
-        concepts={concepts}
-        syncMeta={syncMeta}
-        selectedTopic={topicFilter}
-        onSelectTopic={(t) => setTopicFilter(t)}
-        onRefillTopic={handleRefillTopic}
-        refillingTopic={refillingTopic}
-        onResetProgress={handleResetProgress}
-      />
+      <AppSidebar onResetProgress={handleResetProgress} />
 
       <main className="flex-1 px-5 py-7 md:px-10 md:py-9">
         <div className="max-w-[860px] mx-auto space-y-6">

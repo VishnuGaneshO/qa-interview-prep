@@ -11,9 +11,7 @@ import {
 } from "lucide-react";
 import { AppSidebar } from "@/components/AppSidebar";
 import {
-  computeTopicReadiness,
   getAllConcepts,
-  loadProgress,
   loadStudyAnswers,
   loadStudyBookmarks,
   saveStudyAnswer,
@@ -23,7 +21,6 @@ import {
   TOPICS,
   TOPIC_LABELS,
   type Concept,
-  type ProgressMap,
   type StudyAnswer,
   type TopicId,
 } from "@/types/schema";
@@ -69,7 +66,6 @@ function renderFormattedBreakdown(text: string) {
 
 export function QuestionsClient({ staticConcepts }: QuestionsClientProps) {
   const [concepts, setConcepts] = useState<Concept[]>(staticConcepts);
-  const [progress, setProgress] = useState<ProgressMap>({});
   const [cachedAnswers, setCachedAnswers] = useState<
     Record<string, StudyAnswer>
   >({});
@@ -90,7 +86,6 @@ export function QuestionsClient({ staticConcepts }: QuestionsClientProps) {
     queueMicrotask(() => {
       if (cancelled) return;
       setConcepts(getAllConcepts(staticConcepts));
-      setProgress(loadProgress());
       setCachedAnswers(loadStudyAnswers());
       setBookmarks(loadStudyBookmarks());
     });
@@ -98,11 +93,6 @@ export function QuestionsClient({ staticConcepts }: QuestionsClientProps) {
       cancelled = true;
     };
   }, [staticConcepts]);
-
-  const readiness = useMemo(
-    () => computeTopicReadiness(concepts, progress),
-    [concepts, progress]
-  );
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -184,7 +174,7 @@ export function QuestionsClient({ staticConcepts }: QuestionsClientProps) {
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-page">
-      <AppSidebar readiness={readiness} />
+      <AppSidebar />
 
       <main className="flex-1 px-5 py-7 md:px-10 md:py-9">
         <div className="max-w-[860px] mx-auto space-y-6">

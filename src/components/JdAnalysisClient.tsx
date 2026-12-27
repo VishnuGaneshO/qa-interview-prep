@@ -10,18 +10,14 @@ import {
 } from "lucide-react";
 import { AppSidebar } from "@/components/AppSidebar";
 import {
-  computeTopicReadiness,
   deleteJdAnalysis,
-  getAllConcepts,
   loadJdAnalyses,
-  loadProgress,
   saveJdAnalysis,
 } from "@/lib/storage";
 import type {
   Concept,
   JdBreakdown,
   JdQaItem,
-  ProgressMap,
   SavedJdAnalysis,
 } from "@/types/schema";
 
@@ -58,9 +54,8 @@ function renderFormattedText(text: string) {
   });
 }
 
-export function JdAnalysisClient({ staticConcepts }: JdAnalysisClientProps) {
-  const [concepts, setConcepts] = useState<Concept[]>(staticConcepts);
-  const [progress, setProgress] = useState<ProgressMap>({});
+export function JdAnalysisClient({ staticConcepts: _staticConcepts }: JdAnalysisClientProps) {
+  void _staticConcepts;
   const [history, setHistory] = useState<SavedJdAnalysis[]>([]);
 
   // Form state
@@ -81,19 +76,12 @@ export function JdAnalysisClient({ staticConcepts }: JdAnalysisClientProps) {
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
-      setConcepts(getAllConcepts(staticConcepts));
-      setProgress(loadProgress());
       setHistory(loadJdAnalyses());
     });
     return () => {
       cancelled = true;
     };
-  }, [staticConcepts]);
-
-  const readiness = useMemo(
-    () => computeTopicReadiness(concepts, progress),
-    [concepts, progress]
-  );
+  }, []);
 
   const categories = useMemo(() => {
     const unique = Array.from(new Set(questions.map((q) => q.category)));
@@ -216,7 +204,7 @@ export function JdAnalysisClient({ staticConcepts }: JdAnalysisClientProps) {
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-page">
-      <AppSidebar readiness={readiness} />
+      <AppSidebar />
 
       <main className="flex-1 px-5 py-7 md:px-10 md:py-9">
         <div className="max-w-[860px] mx-auto space-y-6">
