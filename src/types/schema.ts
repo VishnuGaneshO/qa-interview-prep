@@ -1,0 +1,125 @@
+export type TopicId =
+  | "selenium_java"
+  | "playwright_js"
+  | "postman_api"
+  | "rest_assured"
+  | "jmeter"
+  | "sql_basics"
+  | "manual_testing";
+
+export interface TopicMeta {
+  id: TopicId;
+  label: string;
+  shortLabel: string;
+}
+
+export const TOPICS: TopicMeta[] = [
+  { id: "selenium_java", label: "Selenium with Java", shortLabel: "Selenium" },
+  { id: "playwright_js", label: "Playwright with JS", shortLabel: "Playwright" },
+  { id: "postman_api", label: "API Testing (Postman)", shortLabel: "Postman" },
+  { id: "rest_assured", label: "Rest Assured", shortLabel: "Rest Assured" },
+  { id: "jmeter", label: "Apache JMeter", shortLabel: "JMeter" },
+  { id: "sql_basics", label: "SQL up to JOINs", shortLabel: "SQL" },
+  { id: "manual_testing", label: "Manual Testing", shortLabel: "Manual QA" },
+];
+
+export const TOPIC_LABELS: Record<TopicId, string> = Object.fromEntries(
+  TOPICS.map((t) => [t.id, t.label])
+) as Record<TopicId, string>;
+
+export interface Concept {
+  concept_id: string;
+  topic: TopicId;
+  subtopic: string;
+  title: string;
+  difficulty: "easy" | "medium" | "hard";
+  is_core: boolean;
+  key_points: string[];
+  source: {
+    type: "user_pdf" | "seed" | "web_trend";
+    file_name: string;
+    page_number: number | null;
+  };
+  freshness: {
+    status: "current" | "outdated";
+    conflict_note: string | null;
+    last_verified: string;
+  };
+}
+
+export type Rating = "solid" | "shaky" | "missed";
+
+export interface ConceptProgress {
+  times_asked: number;
+  last_rating: Rating;
+  last_asked_at: string;
+  cooldown_until: string;
+  recent_scenarios: string[];
+}
+
+export type ProgressMap = Record<string, ConceptProgress>;
+
+export type SessionMode = "standard" | "rapid" | "jd";
+
+export type JdWeights = Partial<Record<TopicId, number>>;
+
+export interface SessionConfig {
+  topicFilter: TopicId | "all";
+  count: 3 | 5 | 10;
+  mode: SessionMode;
+  jdWeights?: JdWeights | null;
+  jdSummary?: string | null;
+}
+
+export interface TopicReadiness {
+  topic: TopicId;
+  total: number;
+  unseen: number;
+  solid: number;
+  shaky: number;
+  missed: number;
+}
+
+export type InterviewMode = "ask" | "followup" | "evaluate";
+
+export interface InterviewEvaluation {
+  accuracy_rating: Rating;
+  score_summary: string;
+  covered_points: string[];
+  missed_points: string[];
+  feedback: string;
+}
+
+export interface SyncMeta {
+  last_synced_at: string | null;
+  added_count: number;
+  flagged_count: number;
+}
+
+export type BugTopicId =
+  | "selenium_java"
+  | "playwright_js"
+  | "rest_assured"
+  | "jmeter";
+
+export interface BugChallenge {
+  id: string;
+  topic: BugTopicId;
+  title: string;
+  difficulty: "easy" | "medium" | "hard";
+  language: string;
+  code: string;
+  bug_lines: number[];
+  explanation: string;
+  fixed_code: string;
+}
+
+export interface ManualDrill {
+  id: string;
+  category: string;
+  title: string;
+  difficulty: "easy" | "medium" | "hard";
+  time_limit_seconds: number;
+  scenario: string;
+  expected_areas: string[];
+}

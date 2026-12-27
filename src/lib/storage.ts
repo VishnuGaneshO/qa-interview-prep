@@ -1,0 +1,246 @@
+import type {
+  Concept,
+  ConceptProgress,
+  JdWeights,
+  ProgressMap,
+  Rating,
+  SessionConfig,
+  TopicId,
+  TopicReadiness,
+} from "@/types/schema";
+import { TOPICS } from "@/types/schema";
+
+export const PROGRESS_STORAGE_KEY = "qa_prep_progress_v1";
+export const SESSION_STORAGE_KEY = "qa_prep_session_v1";
+export const JD_STORAGE_KEY = "qa_prep_jd_v1";
+export const DYNAMIC_CONCEPTS_STORAGE_KEY = "qa_prep_dynamic_concepts_v1";
+
+const COOLDOWN_HOURS: Record<Rating, number> = {
+  solid: 24 * 7, // 7 days
+  shaky: 24, // 1 day
+  missed: 0, // immediate review eligible
+};
+
+export function loadProgress(): ProgressMap {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(PROGRESS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return typeof parsed === "object" && parsed !== null ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveProgress(progress: ProgressMap): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(progress));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function recordConceptRating(
+  conceptId: string,
+  rating: Rating,
+  scenarioSummary?: string
+): ProgressMap {
+  const progress = loadProgress();
+  const existing = progress[conceptId];
+  const now = new Date();
+  const cooldownMs = COOLDOWN_HOURS[rating] * 60 * 60 * 1000;
+  const cooldownUntil = new Date(now.getTime() + cooldownMs).toISOString();
+
+  const scenarios = existing?.recent_scenarios ? [...existing.recent_scenarios] : [];
+  if (scenarioSummary && scenarioSummary.trim()) {
+    const trimmed = scenarioSummary.trim();
+    if (!scenarios.includes(trimmed)) {
+      scenarios.push(trimmed);
+    }
+  }
+
+  const updated: ConceptProgress = {
+    times_asked: (existing?.times_asked ?? 0) + 1,
+    last_rating: rating,
+    last_asked_at: now.toISOString(),
+    cooldown_until: cooldownUntil,
+    recent_scenarios: scenarios.slice(-5),
+  };
+
+  const nextProgress: ProgressMap = {
+    ...progress,
+    [conceptId]: updated,
+  };
+  saveProgress(nextProgress);
+  return nextProgress;
+}
+
+export function clearProgress(): void {
+  if (typeof window === "undefined") return;
+  window.localStorage.removeItem(PROGRESS_STORAGE_KEY);
+}
+
+export function loadDynamicConcepts(): Concept[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(DYNAMIC_CONCEPTS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as Concept[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveDynamicConcepts(concepts: Concept[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      DYNAMIC_CONCEPTS_STORAGE_KEY,
+      JSON.stringify(concepts)
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function appendDynamicConcepts(newConcepts: Concept[]): Concept[] {
+  const existing = loadDynamicConcepts();
+  const byId = new Map<string, Concept>(
+    existing.map((c) => [c.concept_id, c])
+  );
+  const seenTitles = new Set(
+    existing.map((c) => c.title.toLowerCase().trim())
+  );
+
+  for (const c of newConcepts) {
+    const normTitle = c.title.toLowerCase().trim();
+    if (!byId.has(c.concept_id) && !seenTitles.has(normTitle)) {
+      byId.set(c.concept_id, c);
+      seenTitles.add(normTitle);
+    }
+  }
+
+  const merged = Array.from(byId.values());
+  saveDynamicConcepts(merged);
+  return merged;
+}
+
+export function getAllConcepts(staticConcepts: Concept[]): Concept[] {
+  const dynamic = loadDynamicConcepts();
+  if (dynamic.length === 0) return staticConcepts;
+
+  const byId = new Map<string, Concept>();
+  for (const c of staticConcepts) {
+    byId.set(c.concept_id, c);
+  }
+  for (const c of dynamic) {
+    if (!byId.has(c.concept_id)) {
+      byId.set(c.concept_id, c);
+    }
+  }
+  return Array.from(byId.values());
+}
+
+export function saveSessionConfig(config: SessionConfig): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(config));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function loadSessionConfig(): SessionConfig {
+  const fallback: SessionConfig = {
+    topicFilter: "all",
+    count: 5,
+    mode: "standard",
+    jdWeights: null,
+    jdSummary: null,
+  };
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<SessionConfig>;
+    return {
+      topicFilter: parsed.topicFilter ?? "all",
+      count: parsed.count === 3 || parsed.count === 5 || parsed.count === 10 ? parsed.count : 5,
+      mode: parsed.mode === "standard" || parsed.mode === "rapid" || parsed.mode === "jd" ? parsed.mode : "standard",
+      jdWeights: parsed.jdWeights ?? null,
+      jdSummary: parsed.jdSummary ?? null,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveJdState(weights: JdWeights | null, summary: string | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (!weights) {
+      window.localStorage.removeItem(JD_STORAGE_KEY);
+      return;
+    }
+    window.localStorage.setItem(
+      JD_STORAGE_KEY,
+      JSON.stringify({ weights, summary })
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function loadJdState(): { weights: JdWeights | null; summary: string | null } {
+  if (typeof window === "undefined") return { weights: null, summary: null };
+  try {
+    const raw = window.localStorage.getItem(JD_STORAGE_KEY);
+    if (!raw) return { weights: null, summary: null };
+    const parsed = JSON.parse(raw) as { weights?: JdWeights; summary?: string };
+    return {
+      weights: parsed.weights ?? null,
+      summary: parsed.summary ?? null,
+    };
+  } catch {
+    return { weights: null, summary: null };
+  }
+}
+
+export function computeTopicReadiness(
+  concepts: Concept[],
+  progress: ProgressMap
+): Record<TopicId, TopicReadiness> {
+  const result = {} as Record<TopicId, TopicReadiness>;
+
+  for (const t of TOPICS) {
+    result[t.id] = {
+      topic: t.id,
+      total: 0,
+      unseen: 0,
+      solid: 0,
+      shaky: 0,
+      missed: 0,
+    };
+  }
+
+  for (const concept of concepts) {
+    const entry = result[concept.topic];
+    if (!entry) continue;
+    entry.total += 1;
+    const p = progress[concept.concept_id];
+    if (!p) {
+      entry.unseen += 1;
+    } else if (p.last_rating === "solid") {
+      entry.solid += 1;
+    } else if (p.last_rating === "shaky") {
+      entry.shaky += 1;
+    } else {
+      entry.missed += 1;
+    }
+  }
+
+  return result;
+}

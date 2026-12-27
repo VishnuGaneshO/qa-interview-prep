@@ -1,0 +1,92 @@
+[
+  {
+    "id": "drill-bva-coupon-discount",
+    "category": "Boundary Value Analysis & Equivalence Partitioning",
+    "title": "Promo Code Cart Minimum & Discount Cap",
+    "difficulty": "easy",
+    "time_limit_seconds": 120,
+    "scenario": "A promo code SAVE20 applies 20% off only when the cart subtotal is between $50.00 and $500.00 inclusive. Orders below $50.00 get an error; orders above $500.00 cap the discount at $100.00. List the exact test values and edge cases you would test.",
+    "expected_areas": [
+      "Cart subtotal boundaries: $49.99, $50.00, $50.01, $499.99, $500.00, $500.01",
+      "Discount cap verification at $500.00 ($100 off) and $600.00 (still $100 off, not $120)",
+      "Shipping/tax exclusion: whether $50 threshold is pre-tax/pre-shipping or post-tax",
+      "Quantity or item removal after applying coupon dropping cart below $50.00",
+      "Zero/negative cart or currency rounding (e.g., $49.995)"
+    ]
+  },
+  {
+    "id": "drill-checkout-double-charge",
+    "category": "Production Edge Cases",
+    "title": "Double-Click & Network Retry at Payment Submit",
+    "difficulty": "hard",
+    "time_limit_seconds": 120,
+    "scenario": "Users on slow 3G mobile networks report being charged twice when tapping 'Pay Now' during checkout. Design a test plan covering UI, API idempotency, and webhook/payment-gateway states.",
+    "expected_areas": [
+      "UI button disabled/loading state immediately on first click/tap",
+      "Idempotency-Key header sent on POST /payments and reused on client retry",
+      "Concurrent duplicate requests arriving within milliseconds (race condition)",
+      "Network timeout after server charges card: client retry returns existing payment rather than charging again",
+      "Browser back button or page refresh after payment completion"
+    ]
+  },
+  {
+    "id": "drill-state-transition-order",
+    "category": "State Transition Testing",
+    "title": "Order Lifecycle: Pending -> Paid -> Shipped -> Cancelled/Refunded",
+    "difficulty": "medium",
+    "time_limit_seconds": 120,
+    "scenario": "An e-commerce order transitions through Pending, Paid, Packed, Shipped, Delivered, Cancelled, and Refunded. Users can cancel before Shipped. Outline valid transitions, invalid transitions, and concurrency risks.",
+    "expected_areas": [
+      "Valid cancel path from Pending or Paid; blocked once Packed/Shipped",
+      "Invalid backward transitions (e.g., Delivered -> Pending, Cancelled -> Paid)",
+      "Race condition: warehouse marks Shipped at the exact moment user clicks Cancel",
+      "Partial refund vs full refund state when only 1 of 3 items is returned",
+      "Inventory restoration check upon successful cancellation"
+    ]
+  },
+  {
+    "id": "drill-decision-table-rbac",
+    "category": "Decision Table Testing",
+    "title": "Multi-Tenant Document Sharing & Permissions",
+    "difficulty": "medium",
+    "time_limit_seconds": 120,
+    "scenario": "Access to a document depends on: User Role (Owner, Editor, Viewer), Plan Status (Active, Trial Expired), and Link Sharing (Private, Org-Only, Public). Write out the key decision rules and security checks.",
+    "expected_areas": [
+      "Expired plan blocks edits even for Owner/Editor (or enforces read-only)",
+      "Private link denies Org/Public users regardless of URL knowledge (IDOR check)",
+      "Viewer with Public/Org link cannot call PATCH/DELETE API endpoints directly",
+      "Role downgrade while user has an active session (stale JWT/permissions)",
+      "Cross-tenant isolation: Org-Only link from Org A rejected for Org B user"
+    ]
+  },
+  {
+    "id": "drill-triage-prod-bug",
+    "category": "Bug Report & Triage",
+    "title": "Intermittent Search Failure on Safari iOS",
+    "difficulty": "easy",
+    "time_limit_seconds": 120,
+    "scenario": "Support reports: 'Search is broken on iPhone.' You reproduce it only when typing fast with autocorrect enabled on Safari iOS 18. Write the key triage details, Severity vs Priority, and what evidence to attach.",
+    "expected_areas": [
+      "Exact environment: device model, iOS version, Safari version, network condition",
+      "Clear reproduction steps including fast typing / autocorrect composition events",
+      "Expected vs actual behavior + console/network HAR or Web Inspector logs",
+      "Severity vs Priority assessment (e.g., High Severity / High Priority if core search is blocked on mobile)",
+      "Check whether desktop Safari or Chrome iOS is also affected"
+    ]
+  },
+  {
+    "id": "drill-offline-sync-conflict",
+    "category": "Offline & Sync Edge Cases",
+    "title": "Mobile Field App Offline Queue & Reconnect",
+    "difficulty": "hard",
+    "time_limit_seconds": 120,
+    "scenario": "A QA inspection app lets engineers log defects offline and syncs when Wi-Fi returns. What scenarios should you test around queue ordering, conflicts, and auth expiry?",
+    "expected_areas": [
+      "Auth token expires while offline: sync triggers silent refresh before replaying queue",
+      "FIFO ordering preserved (e.g., create defect -> attach photo -> update status)",
+      "Conflict resolution when another user edited the same record on the server",
+      "Flaky reconnect: Wi-Fi drops mid-sync (partial batch) without duplicating records",
+      "App killed/restarted while offline: local queue persists in storage"
+    ]
+  }
+]
