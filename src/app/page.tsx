@@ -39,6 +39,12 @@ export default function LandingPage() {
             >
               Q&amp;A Bank
             </Link>
+            <Link
+              href="/jd-analysis"
+              className="hover:text-primary transition-colors"
+            >
+              JD Analysis
+            </Link>
           </nav>
 
           <Link
@@ -144,18 +150,21 @@ WHERE p.payment_id IS NULL;`}
               </p>
             </div>
 
-            <div className="space-y-2.5">
+            <Link
+              href="/jd-analysis"
+              className="space-y-2.5 block group"
+            >
               <div className="w-8 h-8 rounded border border-subtle bg-page flex items-center justify-center text-accent">
                 <Target className="w-4 h-4" strokeWidth={1.5} />
               </div>
-              <h2 className="text-sm font-semibold text-primary">
+              <h2 className="text-sm font-semibold text-primary group-hover:text-accent transition-colors">
                 JD-Targeted Prep
               </h2>
               <p className="text-sm text-secondary leading-relaxed">
                 Paste any QA or SDET job description to tailor practice sessions
                 around the exact frameworks and skills the role requires.
               </p>
-            </div>
+            </Link>
 
             <div className="space-y-2.5">
               <div className="w-8 h-8 rounded border border-subtle bg-page flex items-center justify-center text-accent">

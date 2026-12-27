@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BookOpen,
+  FileSearch,
   LayoutDashboard,
   Loader2,
   Mic,
@@ -108,6 +109,17 @@ export function AppSidebar({
           >
             <BookOpen className="w-4 h-4 shrink-0" strokeWidth={1.5} />
             <span>Q&amp;A Bank</span>
+          </Link>
+          <Link
+            href="/jd-analysis"
+            className={`flex items-center gap-2.5 px-3 py-2 rounded text-sm font-medium transition-colors ${
+              pathname === "/jd-analysis"
+                ? "bg-page text-primary border border-subtle"
+                : "text-secondary hover:text-primary hover:bg-page/60 border border-transparent"
+            }`}
+          >
+            <FileSearch className="w-4 h-4 shrink-0" strokeWidth={1.5} />
+            <span>JD Analysis</span>
           </Link>
         </nav>
 
