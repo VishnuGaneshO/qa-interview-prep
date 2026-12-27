@@ -16,9 +16,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "QA Interview Prep",
+  title: "Quality Workbench | Testing Interview Practice & Skill Building",
   description:
-    "Interactive mock interviews, Q&A study bank, JD analysis, and hands-on sandboxes for QA and Test Automation engineers.",
+    "Interactive mock interviews, Question Bank, Job Analysis, and hands-on sandboxes for test engineers and automation specialists.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

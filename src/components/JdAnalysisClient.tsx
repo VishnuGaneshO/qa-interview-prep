@@ -242,7 +242,7 @@ export function JdAnalysisClient({
           className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded bg-accent hover:bg-accent-hover text-white text-xs font-medium transition-colors cursor-pointer"
         >
           <Plus className="w-4 h-4" strokeWidth={1.75} />
-          <span>Analyze New JD</span>
+          <span>Analyze New Job</span>
         </button>
 
         <div className="space-y-2">
@@ -287,7 +287,7 @@ export function JdAnalysisClient({
                     <button
                       type="button"
                       onClick={() => handleDeleteHistory(item.id)}
-                      aria-label="Delete saved JD analysis"
+                      aria-label="Delete saved job analysis"
                       className="p-1 rounded text-secondary hover:text-missed transition-colors cursor-pointer shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
@@ -475,7 +475,7 @@ export function JdAnalysisClient({
                 onClick={() => setShowForm(true)}
                 className="font-mono text-xs text-accent hover:text-accent-hover cursor-pointer"
               >
-                Edit or Re-run JD
+                Edit or Re-run Analysis
               </button>
             </div>
           </div>
@@ -502,7 +502,7 @@ export function JdAnalysisClient({
         {questions.length === 0 ? (
           <div className="py-14 text-center space-y-2">
             <p className="text-sm font-medium text-primary">
-              No JD analysis loaded
+              No job analysis loaded
             </p>
             <p className="text-xs text-secondary max-w-sm mx-auto leading-relaxed">
               Paste a job description on the left or select a saved analysis to

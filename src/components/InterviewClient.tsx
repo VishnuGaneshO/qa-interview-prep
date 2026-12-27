@@ -498,7 +498,7 @@ export function InterviewClient({ staticConcepts }: InterviewClientProps) {
       ? "Standard Practice"
       : mode === "rapid"
       ? "Rapid 2-Min Revision"
-      : "JD-Targeted";
+      : "Job-Targeted";
 
   const difficultyLabel =
     difficulty === "mixed"
@@ -641,7 +641,7 @@ export function InterviewClient({ staticConcepts }: InterviewClientProps) {
                       },
                       {
                         id: "jd",
-                        title: "JD-Targeted",
+                        title: "Job-Targeted",
                         desc: "Questions tailored to a saved job description.",
                       },
                     ] as const
