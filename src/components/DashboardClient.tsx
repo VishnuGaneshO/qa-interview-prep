@@ -205,19 +205,14 @@ export function DashboardClient({
       <main className="flex-1 px-5 py-7 md:px-10 md:py-9">
         <div className="max-w-[860px] mx-auto space-y-6">
           {/* Header */}
-          <header className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 pb-4 border-b border-subtle">
-            <div>
-              <h1 className="text-xl font-semibold tracking-tight text-primary">
-                Practice Session
-              </h1>
-              <p className="text-sm text-secondary mt-1">
-                Configure a 40/40/20 spaced-repetition mock interview or target a
-                job description.
-              </p>
-            </div>
-            <div className="font-mono text-xs text-secondary">
-              {concepts.length} concepts indexed
-            </div>
+          <header className="pb-4 border-b border-subtle">
+            <h1 className="text-xl font-semibold tracking-tight text-primary">
+              Practice Session
+            </h1>
+            <p className="text-sm text-secondary mt-1">
+              Configure a focused mock interview session or target a specific
+              job description.
+            </p>
           </header>
 
           {/* Session Controls Card */}
@@ -237,30 +232,22 @@ export function DashboardClient({
                       : "bg-surface text-primary border-subtle hover:bg-page"
                   }`}
                 >
-                  All Topics ({concepts.length})
+                  All Topics
                 </button>
                 {TOPICS.map((t) => {
-                  const r = readiness[t.id];
                   const active = topicFilter === t.id;
                   return (
                     <button
                       key={t.id}
                       type="button"
                       onClick={() => setTopicFilter(t.id)}
-                      className={`px-3 py-1.5 rounded text-xs font-medium border transition-colors cursor-pointer flex items-center gap-2 ${
+                      className={`px-3 py-1.5 rounded text-xs font-medium border transition-colors cursor-pointer ${
                         active
                           ? "bg-primary text-white border-primary"
                           : "bg-surface text-primary border-subtle hover:bg-page"
                       }`}
                     >
-                      <span>{t.shortLabel}</span>
-                      <span
-                        className={`font-mono text-[11px] ${
-                          active ? "text-white/80" : "text-secondary"
-                        }`}
-                      >
-                        {r.unseen}u/{r.solid}s
-                      </span>
+                      {t.shortLabel}
                     </button>
                   );
                 })}
@@ -298,7 +285,7 @@ export function DashboardClient({
                 <div className="flex flex-wrap gap-2">
                   {(
                     [
-                      { id: "standard", label: "Standard 40/40/20" },
+                      { id: "standard", label: "Standard Practice" },
                       { id: "rapid", label: "Rapid 2-Min Revision" },
                       { id: "jd", label: "JD-Targeted" },
                     ] as const
@@ -352,29 +339,27 @@ export function DashboardClient({
                   </button>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {(Object.entries(jdWeights) as [TopicId, number][]).map(
-                    ([topicId, weight]) => (
-                      <span
-                        key={topicId}
-                        className="font-mono text-[11px] px-2 py-0.5 rounded border border-subtle bg-surface text-primary"
-                      >
-                        {topicId} {weight}%
-                      </span>
-                    )
-                  )}
+                  {(Object.keys(jdWeights) as TopicId[]).map((topicId) => (
+                    <span
+                      key={topicId}
+                      className="font-mono text-[11px] px-2 py-0.5 rounded border border-subtle bg-surface text-primary"
+                    >
+                      {TOPIC_LABELS[topicId]}
+                    </span>
+                  ))}
                 </div>
               </div>
             )}
 
             {/* Start Button */}
             <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-              <div className="font-mono text-xs text-secondary">
+              <div className="text-xs text-secondary">
                 {mode === "standard" &&
-                  "Selection: 40% unseen, 40% core due, 20% weak spots."}
+                  "Adaptive practice prioritizing unseen topics and weak areas."}
                 {mode === "rapid" &&
-                  "Selection: Concise core concepts for fast recall."}
+                  "Concise core concepts for fast recall."}
                 {mode === "jd" &&
-                  "Selection: Weighted proportionally to extracted JD topics."}
+                  "Tailored to the skills extracted from your job description."}
               </div>
               <button
                 type="button"
@@ -467,34 +452,29 @@ export function DashboardClient({
           {/* Concept Bank List */}
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-3">
                 <h2 className="font-mono text-[11px] uppercase tracking-wider text-secondary">
-                  Concept Bank ({filteredConcepts.length})
+                  Concept Bank
                 </h2>
                 {topicFilter !== "all" &&
                   readiness[topicFilter].unseen < 5 && (
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-[11px] text-shaky">
-                        Low pool ({readiness[topicFilter].unseen} unseen)
+                    <button
+                      type="button"
+                      disabled={refillingTopic !== null}
+                      onClick={() => handleRefillTopic(topicFilter)}
+                      className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded border border-subtle bg-surface hover:bg-page text-accent hover:text-accent-hover transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {refillingTopic === topicFilter ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Plus className="w-3 h-3" />
+                      )}
+                      <span>
+                        {refillingTopic === topicFilter
+                          ? "Loading..."
+                          : "Load Fresh Questions"}
                       </span>
-                      <button
-                        type="button"
-                        disabled={refillingTopic !== null}
-                        onClick={() => handleRefillTopic(topicFilter)}
-                        className="inline-flex items-center gap-1 font-mono text-[11px] px-2 py-0.5 rounded border border-subtle bg-surface hover:bg-page text-accent hover:text-accent-hover transition-colors cursor-pointer disabled:opacity-50"
-                      >
-                        {refillingTopic === topicFilter ? (
-                          <Loader2 className="w-3 h-3 animate-spin" />
-                        ) : (
-                          <Plus className="w-3 h-3" />
-                        )}
-                        <span>
-                          {refillingTopic === topicFilter
-                            ? "Refilling..."
-                            : "Refill +5"}
-                        </span>
-                      </button>
-                    </div>
+                    </button>
                   )}
               </div>
               <span className="font-mono text-[11px] text-secondary">
@@ -511,7 +491,7 @@ export function DashboardClient({
             <div className="bg-surface border border-subtle rounded-md divide-y divide-subtle">
               {filteredConcepts.map((c) => {
                 const p = progress[c.concept_id];
-                const ratingLabel = p ? p.last_rating.toUpperCase() : "UNSEEN";
+                const ratingLabel = p ? p.last_rating.toUpperCase() : "NEW";
                 const ratingColor = !p
                   ? "text-secondary border-subtle"
                   : p.last_rating === "solid"
@@ -534,11 +514,6 @@ export function DashboardClient({
                               CORE
                             </span>
                           )}
-                          {c.source.type === "web_trend" && (
-                            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded border border-accent/30 bg-accent/5 text-accent">
-                              WEB TREND
-                            </span>
-                          )}
                         </div>
                         <div className="flex items-center gap-2 mt-1 font-mono text-[11px] text-secondary flex-wrap">
                           <span>{TOPIC_LABELS[c.topic]}</span>
@@ -558,11 +533,6 @@ export function DashboardClient({
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
-                        {p && (
-                          <span className="font-mono text-[11px] text-secondary">
-                            {p.times_asked}x
-                          </span>
-                        )}
                         <span
                           className={`font-mono text-[10px] px-2 py-0.5 rounded border ${ratingColor}`}
                         >
