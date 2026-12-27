@@ -2,10 +2,15 @@
   {
     "id": "drill-bva-coupon-discount",
     "category": "Boundary Value Analysis & Equivalence Partitioning",
-    "title": "Promo Code Cart Minimum & Discount Cap",
+    "title": "E-Commerce Checkout Coupon & Discount Cap",
     "difficulty": "easy",
     "time_limit_seconds": 120,
-    "scenario": "A promo code SAVE20 applies 20% off only when the cart subtotal is between $50.00 and $500.00 inclusive. Orders below $50.00 get an error; orders above $500.00 cap the discount at $100.00. List the exact test values and edge cases you would test.",
+    "scenario": "Promo code SAVE20 applies 20% off when the cart subtotal is between $50.00 and $500.00 inclusive. Orders below $50.00 show an error, and orders above $500.00 cap the discount at $100.00.",
+    "tasks": [
+      "List exact boundary test values around the minimum and maximum thresholds.",
+      "Include negative paths and cart-update edge cases."
+    ],
+    "expected_result": "Cover BVA boundaries ($49.99, $50.00, $500.00, $500.01), discount cap math, pre-tax vs post-tax rules, and item removal.",
     "expected_areas": [
       "Cart subtotal boundaries: $49.99, $50.00, $50.01, $499.99, $500.00, $500.01",
       "Discount cap verification at $500.00 ($100 off) and $600.00 (still $100 off, not $120)",
@@ -15,12 +20,37 @@
     ]
   },
   {
+    "id": "drill-login-otp-flow",
+    "category": "Functional & Security Testing",
+    "title": "Login with 6-Digit SMS / Email OTP",
+    "difficulty": "easy",
+    "time_limit_seconds": 120,
+    "scenario": "A web app replaces passwords with a 6-digit one-time passcode (OTP) valid for 5 minutes, allowing up to 3 wrong attempts before locking the code.",
+    "tasks": [
+      "Design test cases covering happy path, expiry, and brute-force lockout.",
+      "Include resend, reuse, and input validation edge cases."
+    ],
+    "expected_result": "Cover OTP expiry boundaries, attempt counter/lockout, old-code invalidation on resend, single-use enforcement, and rate limiting.",
+    "expected_areas": [
+      "Valid 6-digit OTP login within 5 minutes and leading-zero codes (e.g., 004192)",
+      "Expiry boundary: 4m59s vs 5m01s, plus clock-skew handling",
+      "Lockout after 3 consecutive invalid attempts and cooldown reset",
+      "Resending OTP invalidates the previous code and resets attempt count",
+      "Replay protection: reusing an already consumed OTP is rejected"
+    ]
+  },
+  {
     "id": "drill-checkout-double-charge",
-    "category": "Production Edge Cases",
+    "category": "Concurrency & Idempotency",
     "title": "Double-Click & Network Retry at Payment Submit",
     "difficulty": "hard",
     "time_limit_seconds": 120,
-    "scenario": "Users on slow 3G mobile networks report being charged twice when tapping 'Pay Now' during checkout. Design a test plan covering UI, API idempotency, and webhook/payment-gateway states.",
+    "scenario": "Users on slow 3G mobile networks report being charged twice when tapping 'Pay Now' during checkout.",
+    "tasks": [
+      "Outline UI safeguards and API idempotency checks to prevent duplicate charges.",
+      "Include timeout, retry, and browser navigation edge cases."
+    ],
+    "expected_result": "Cover UI button disable/loading state, Idempotency-Key reuse, concurrent race conditions, timeout-after-charge, and browser back/refresh.",
     "expected_areas": [
       "UI button disabled/loading state immediately on first click/tap",
       "Idempotency-Key header sent on POST /payments and reused on client retry",
@@ -30,63 +60,63 @@
     ]
   },
   {
-    "id": "drill-state-transition-order",
-    "category": "State Transition Testing",
-    "title": "Order Lifecycle: Pending -> Paid -> Shipped -> Cancelled/Refunded",
+    "id": "drill-file-upload-validation",
+    "category": "Input Validation & Security",
+    "title": "Profile & Document File Upload (PDF / PNG / JPG)",
     "difficulty": "medium",
     "time_limit_seconds": 120,
-    "scenario": "An e-commerce order transitions through Pending, Paid, Packed, Shipped, Delivered, Cancelled, and Refunded. Users can cancel before Shipped. Outline valid transitions, invalid transitions, and concurrency risks.",
+    "scenario": "A candidate portal lets users upload resumes or ID documents up to 5 MB in PDF, PNG, or JPG format.",
+    "tasks": [
+      "List file-size, extension, and MIME-type spoofing test cases.",
+      "Include UI progress, cancellation, and error-recovery checks."
+    ],
+    "expected_result": "Cover 0-byte and 5MB+1byte boundaries, disguised executables (e.g., .exe renamed to .pdf), special filenames, and network drop.",
     "expected_areas": [
-      "Valid cancel path from Pending or Paid; blocked once Packed/Shipped",
-      "Invalid backward transitions (e.g., Delivered -> Pending, Cancelled -> Paid)",
-      "Race condition: warehouse marks Shipped at the exact moment user clicks Cancel",
-      "Partial refund vs full refund state when only 1 of 3 items is returned",
-      "Inventory restoration check upon successful cancellation"
+      "Size boundaries: 0-byte empty file, 5.00 MB valid, 5.01 MB rejected",
+      "File-type spoofing: executable or script renamed to .pdf/.png checked via magic bytes",
+      "Malicious filenames (path traversal ../, very long names, Unicode/spaces)",
+      "Interrupted upload / cancel mid-progress and re-uploading a replacement file",
+      "Server-side enforcement when bypassing client-side file picker restrictions"
+    ]
+  },
+  {
+    "id": "drill-search-filters-pagination",
+    "category": "Functional & State Consistency",
+    "title": "Product Search, Multi-Select Filters & Pagination",
+    "difficulty": "medium",
+    "time_limit_seconds": 120,
+    "scenario": "An e-commerce catalog supports keyword search, multi-select category/price filters, sorting, and page navigation.",
+    "tasks": [
+      "Design test scenarios for filter combinations, empty states, and URL/page state.",
+      "Include special characters and pagination reset edge cases."
+    ],
+    "expected_result": "Cover page reset on filter change, conflicting filters (0 results), special characters/XSS in search box, and browser back-button state.",
+    "expected_areas": [
+      "Applying a new filter on page 4 resets pagination back to page 1",
+      "Combining mutually exclusive filters shows a clean empty state and Clear Filters action",
+      "Special characters, leading/trailing spaces, SQL/HTML injection strings in search input",
+      "URL query params sync: refreshing or sharing filtered URL preserves exact state",
+      "Fast typing debounce so stale responses do not overwrite newer search results"
     ]
   },
   {
     "id": "drill-decision-table-rbac",
-    "category": "Decision Table Testing",
+    "category": "Decision Table & Authorization",
     "title": "Multi-Tenant Document Sharing & Permissions",
     "difficulty": "medium",
     "time_limit_seconds": 120,
-    "scenario": "Access to a document depends on: User Role (Owner, Editor, Viewer), Plan Status (Active, Trial Expired), and Link Sharing (Private, Org-Only, Public). Write out the key decision rules and security checks.",
+    "scenario": "Document access depends on User Role (Owner, Editor, Viewer), Plan Status (Active, Trial Expired), and Link Sharing (Private, Org-Only, Public).",
+    "tasks": [
+      "Identify key permission combinations and cross-tenant security checks.",
+      "Include direct API authorization and stale session edge cases."
+    ],
+    "expected_result": "Cover expired-plan read-only enforcement, IDOR checks on private links, API-level role enforcement for Viewers, and cross-org isolation.",
     "expected_areas": [
       "Expired plan blocks edits even for Owner/Editor (or enforces read-only)",
       "Private link denies Org/Public users regardless of URL knowledge (IDOR check)",
       "Viewer with Public/Org link cannot call PATCH/DELETE API endpoints directly",
       "Role downgrade while user has an active session (stale JWT/permissions)",
       "Cross-tenant isolation: Org-Only link from Org A rejected for Org B user"
-    ]
-  },
-  {
-    "id": "drill-triage-prod-bug",
-    "category": "Bug Report & Triage",
-    "title": "Intermittent Search Failure on Safari iOS",
-    "difficulty": "easy",
-    "time_limit_seconds": 120,
-    "scenario": "Support reports: 'Search is broken on iPhone.' You reproduce it only when typing fast with autocorrect enabled on Safari iOS 18. Write the key triage details, Severity vs Priority, and what evidence to attach.",
-    "expected_areas": [
-      "Exact environment: device model, iOS version, Safari version, network condition",
-      "Clear reproduction steps including fast typing / autocorrect composition events",
-      "Expected vs actual behavior + console/network HAR or Web Inspector logs",
-      "Severity vs Priority assessment (e.g., High Severity / High Priority if core search is blocked on mobile)",
-      "Check whether desktop Safari or Chrome iOS is also affected"
-    ]
-  },
-  {
-    "id": "drill-offline-sync-conflict",
-    "category": "Offline & Sync Edge Cases",
-    "title": "Mobile Field App Offline Queue & Reconnect",
-    "difficulty": "hard",
-    "time_limit_seconds": 120,
-    "scenario": "A QA inspection app lets engineers log defects offline and syncs when Wi-Fi returns. What scenarios should you test around queue ordering, conflicts, and auth expiry?",
-    "expected_areas": [
-      "Auth token expires while offline: sync triggers silent refresh before replaying queue",
-      "FIFO ordering preserved (e.g., create defect -> attach photo -> update status)",
-      "Conflict resolution when another user edited the same record on the server",
-      "Flaky reconnect: Wi-Fi drops mid-sync (partial batch) without duplicating records",
-      "App killed/restarted while offline: local queue persists in storage"
     ]
   }
 ]

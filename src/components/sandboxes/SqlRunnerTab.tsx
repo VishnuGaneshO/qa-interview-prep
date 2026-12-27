@@ -1,25 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Play,
-  RotateCcw,
-  X,
-} from "lucide-react";
+import { Check, Loader2, Play, Plus, RotateCcw, X } from "lucide-react";
 import type { Database, QueryExecResult, SqlJsStatic } from "sql.js";
+import {
+  appendGeneratedSqlChallenge,
+  clearGeneratedSandboxes,
+  loadGeneratedSandboxes,
+} from "@/lib/storage";
+import type { SqlChallenge } from "@/types/schema";
 
-interface SqlChallenge {
-  id: string;
-  title: string;
-  difficulty: "easy" | "medium" | "hard";
-  prompt: string;
-  starterSql: string;
-  solutionSql: string;
-  orderByMatters?: boolean;
-}
+const DIFFICULTY_LABEL: Record<SqlChallenge["difficulty"], string> = {
+  easy: "Core",
+  medium: "Intermediate",
+  hard: "Advanced",
+};
 
 const SEED_SQL = `
 DROP TABLE IF EXISTS payments;
@@ -94,19 +89,39 @@ INSERT INTO payments VALUES
 const SCHEMA_TABLES = [
   {
     name: "customers",
-    cols: "customer_id, name, email, city, created_at",
+    columns: ["customer_id", "name", "email", "city", "created_at"],
+    sampleRows: [
+      "1, 'Asha Nair', 'asha@example.com', 'Bengaluru', '2026-01-05'",
+      "2, 'Marcus Chen', 'marcus@example.com', 'Seattle', '2026-01-11'",
+      "4, 'Liam Patel', 'asha@example.com', 'Austin', '2026-02-02'",
+    ],
   },
   {
     name: "orders",
-    cols: "order_id, customer_id, status, total_amount, order_date",
+    columns: ["order_id", "customer_id", "status", "total_amount", "order_date"],
+    sampleRows: [
+      "101, 1, 'completed', 120.00, '2026-02-01'",
+      "103, 1, 'pending', 45.00, '2026-02-05'",
+      "104, 3, 'completed', 200.00, '2026-02-07'",
+    ],
   },
   {
     name: "order_items",
-    cols: "item_id, order_id, product_name, quantity, unit_price",
+    columns: ["item_id", "order_id", "product_name", "quantity", "unit_price"],
+    sampleRows: [
+      "1, 101, 'Mechanical Keyboard', 1, 90.00",
+      "2, 101, 'USB-C Cable', 2, 15.00",
+      "5, 104, '27in Monitor Stand', 2, 100.00",
+    ],
   },
   {
     name: "payments",
-    cols: "payment_id, order_id, method, payment_status, paid_amount",
+    columns: ["payment_id", "order_id", "method", "payment_status", "paid_amount"],
+    sampleRows: [
+      "501, 101, 'card', 'succeeded', 120.00",
+      "503, 104, 'card', 'succeeded', 150.00",
+      "504, 105, 'card', 'failed', 60.00",
+    ],
   },
 ];
 
@@ -115,68 +130,122 @@ const SQL_CHALLENGES: SqlChallenge[] = [
     id: "sql-inner-join",
     title: "Paid Orders with Customer & Method",
     difficulty: "easy",
-    prompt:
-      "Return order_id, customer name, payment method, and paid_amount for all orders that have a 'succeeded' payment.",
+    scenario:
+      "You are verifying checkout reconciliation across customers, orders, and payment records.",
+    tasks: [
+      "Join orders, customers, and payments.",
+      "Filter to rows where payment_status is 'succeeded'.",
+    ],
+    expected_result:
+      "Return 4 columns: order_id, name, method, paid_amount for succeeded payments.",
+    hint: "Use INNER JOIN on customer_id and order_id, then filter with WHERE p.payment_status = 'succeeded'.",
     starterSql:
-      "SELECT o.order_id, c.name, p.method, p.paid_amount\nFROM orders o\nINNER JOIN customers c ON o.customer_id = c.customer_id\nINNER JOIN payments p ON o.order_id = p.order_id\nWHERE p.payment_status = 'succeeded';",
+      "SELECT o.order_id, c.name, p.method, p.paid_amount\nFROM orders o\nINNER JOIN customers c ON o.customer_id = c.customer_id\nINNER JOIN payments p ON o.order_id = p.order_id\nWHERE ",
     solutionSql:
       "SELECT o.order_id, c.name, p.method, p.paid_amount\nFROM orders o\nINNER JOIN customers c ON o.customer_id = c.customer_id\nINNER JOIN payments p ON o.order_id = p.order_id\nWHERE p.payment_status = 'succeeded';",
+    solutionNote:
+      "INNER JOIN keeps only orders that have both a valid customer and a payment row matching 'succeeded'.",
   },
   {
     id: "sql-orphan-orders",
     title: "Find Unpaid / Orphan Orders",
     difficulty: "easy",
-    prompt:
-      "Use a LEFT JOIN to find all orders (order_id, status, total_amount) that have NO matching record in the payments table.",
+    scenario:
+      "QA suspects some orders were created without any corresponding payment attempt.",
+    tasks: [
+      "Use a LEFT JOIN from orders to payments.",
+      "Filter for orders that have no matching payment row.",
+    ],
+    expected_result:
+      "Return 3 columns: order_id, status, total_amount for unpaid orders.",
+    hint: "After LEFT JOIN payments p ON o.order_id = p.order_id, check WHERE p.payment_id IS NULL.",
     starterSql:
       "SELECT o.order_id, o.status, o.total_amount\nFROM orders o\nLEFT JOIN payments p ON o.order_id = p.order_id\nWHERE ",
     solutionSql:
       "SELECT o.order_id, o.status, o.total_amount\nFROM orders o\nLEFT JOIN payments p ON o.order_id = p.order_id\nWHERE p.payment_id IS NULL;",
+    solutionNote:
+      "LEFT JOIN preserves all orders; unmatched right-table columns become NULL, which IS NULL isolates.",
   },
   {
     id: "sql-customers-no-orders",
     title: "Customers Without Any Orders",
     difficulty: "medium",
-    prompt:
-      "Find customer_id, name, and email for customers who have never placed an order.",
+    scenario:
+      "Before a retention campaign, QA needs to verify which registered customers have zero orders.",
+    tasks: [
+      "LEFT JOIN customers to orders on customer_id.",
+      "Filter out customers who have placed at least one order.",
+    ],
+    expected_result:
+      "Return 3 columns: customer_id, name, email for customers with zero orders.",
+    hint: "Check WHERE o.order_id IS NULL after the LEFT JOIN.",
     starterSql:
       "SELECT c.customer_id, c.name, c.email\nFROM customers c\nLEFT JOIN orders o ON c.customer_id = o.customer_id\n",
     solutionSql:
       "SELECT c.customer_id, c.name, c.email\nFROM customers c\nLEFT JOIN orders o ON c.customer_id = o.customer_id\nWHERE o.order_id IS NULL;",
+    solutionNote:
+      "Filtering on o.order_id IS NULL finds customers with no matching rows in orders.",
   },
   {
     id: "sql-duplicate-emails",
     title: "Detect Duplicate Customer Emails",
     difficulty: "medium",
-    prompt:
-      "Write a QA data-integrity query to return any email that appears more than once in customers, along with its duplicate count (alias as email_count).",
+    scenario:
+      "A migration script may have allowed duplicate email addresses into the customers table.",
+    tasks: [
+      "Group customers by email.",
+      "Filter groups that appear more than once.",
+    ],
+    expected_result:
+      "Return 2 columns: email and email_count for any email appearing > 1 time.",
+    hint: "Use GROUP BY email followed by HAVING COUNT(*) > 1.",
     starterSql:
       "SELECT email, COUNT(*) AS email_count\nFROM customers\nGROUP BY email\n",
     solutionSql:
       "SELECT email, COUNT(*) AS email_count\nFROM customers\nGROUP BY email\nHAVING COUNT(*) > 1;",
+    solutionNote:
+      "WHERE filters individual rows before grouping; HAVING filters aggregated groups after COUNT(*).",
   },
   {
     id: "sql-order-revenue",
     title: "Order Line-Item Totals (Ordered)",
     difficulty: "medium",
-    prompt:
-      "Compute total_units (SUM of quantity) and computed_total (SUM of quantity * unit_price) per order_id from order_items, ordered by order_id ASC.",
+    scenario:
+      "QA is validating cart calculations by summing line items per order.",
+    tasks: [
+      "Aggregate quantity and (quantity * unit_price) per order_id.",
+      "Sort the output by order_id ascending.",
+    ],
+    expected_result:
+      "Return 3 columns: order_id, total_units, computed_total ordered by order_id ASC.",
+    hint: "Use SUM(quantity) and SUM(quantity * unit_price) with GROUP BY order_id ORDER BY order_id ASC.",
     starterSql:
       "SELECT order_id, SUM(quantity) AS total_units, SUM(quantity * unit_price) AS computed_total\nFROM order_items\nGROUP BY order_id\nORDER BY order_id ASC;",
     solutionSql:
       "SELECT order_id, SUM(quantity) AS total_units, SUM(quantity * unit_price) AS computed_total\nFROM order_items\nGROUP BY order_id\nORDER BY order_id ASC;",
+    solutionNote:
+      "Multiplying quantity * unit_price inside SUM() ensures accurate line-item totals per order.",
     orderByMatters: true,
   },
   {
     id: "sql-payment-mismatch",
     title: "Detect Paid Amount vs Order Total Mismatch",
     difficulty: "hard",
-    prompt:
-      "Find completed orders (order_id, total_amount, paid_amount) where the succeeded payment's paid_amount does not equal orders.total_amount.",
+    scenario:
+      "A partial-payment bug caused some completed orders to record a succeeded payment lower than total_amount.",
+    tasks: [
+      "Join orders and payments on order_id.",
+      "Filter to completed orders with succeeded payments where total_amount != paid_amount.",
+    ],
+    expected_result:
+      "Return 3 columns: order_id, total_amount, paid_amount for mismatched completed orders.",
+    hint: "Use AND o.total_amount <> p.paid_amount in the WHERE clause.",
     starterSql:
       "SELECT o.order_id, o.total_amount, p.paid_amount\nFROM orders o\nINNER JOIN payments p ON o.order_id = p.order_id\nWHERE o.status = 'completed'\n  AND p.payment_status = 'succeeded'\n  AND ",
     solutionSql:
       "SELECT o.order_id, o.total_amount, p.paid_amount\nFROM orders o\nINNER JOIN payments p ON o.order_id = p.order_id\nWHERE o.status = 'completed'\n  AND p.payment_status = 'succeeded'\n  AND o.total_amount <> p.paid_amount;",
+    solutionNote:
+      "Comparing o.total_amount <> p.paid_amount catches silent partial-capture discrepancies on completed orders.",
   },
 ];
 
@@ -197,8 +266,17 @@ export function SqlRunnerTab() {
 
   const [dbReady, setDbReady] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
-  const [schemaOpen, setSchemaOpen] = useState(true);
+  const [hintOpen, setHintOpen] = useState(false);
   const [solutionOpen, setSolutionOpen] = useState(false);
+
+  const [challengeList, setChallengeList] =
+    useState<SqlChallenge[]>(SQL_CHALLENGES);
+  const [generatedCount, setGeneratedCount] = useState(0);
+  const [genDifficulty, setGenDifficulty] = useState<
+    "Core" | "Intermediate" | "Advanced"
+  >("Intermediate");
+  const [generating, setGenerating] = useState(false);
+  const [genError, setGenError] = useState<string | null>(null);
 
   const [challengeIdx, setChallengeIdx] = useState(0);
   const [query, setQuery] = useState(SQL_CHALLENGES[0].starterSql);
@@ -210,7 +288,7 @@ export function SqlRunnerTab() {
     message: string;
   } | null>(null);
 
-  const activeChallenge = SQL_CHALLENGES[challengeIdx];
+  const activeChallenge = challengeList[challengeIdx] ?? challengeList[0];
 
   const resetDatabase = useCallback(() => {
     if (!sqlModuleRef.current) return;
@@ -247,20 +325,75 @@ export function SqlRunnerTab() {
     }
 
     void init();
+    queueMicrotask(() => {
+      if (cancelled) return;
+      const saved = loadGeneratedSandboxes();
+      if (saved.sql.length > 0) {
+        setChallengeList([...saved.sql, ...SQL_CHALLENGES]);
+        setGeneratedCount(saved.sql.length);
+        setQuery(saved.sql[0].starterSql);
+      }
+    });
     return () => {
       cancelled = true;
       dbRef.current?.close();
     };
   }, []);
 
-  const handleSelectChallenge = (idx: number) => {
+  const handleSelectChallenge = (
+    idx: number,
+    list: SqlChallenge[] = challengeList
+  ) => {
     setChallengeIdx(idx);
-    setQuery(SQL_CHALLENGES[idx].starterSql);
+    setQuery(list[idx]?.starterSql ?? "");
     setResult(null);
     setExecTimeMs(null);
     setQueryError(null);
     setCheckResult(null);
+    setHintOpen(false);
     setSolutionOpen(false);
+  };
+
+  const handleGenerateTask = async () => {
+    setGenerating(true);
+    setGenError(null);
+
+    try {
+      const res = await fetch("/api/sandboxes/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "sql",
+          difficulty: genDifficulty,
+          existingTitles: challengeList.map((c) => c.title),
+          sqlSchema: SEED_SQL,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to generate SQL task.");
+      }
+
+      const created = data.challenge as SqlChallenge;
+      const nextGenerated = appendGeneratedSqlChallenge(created);
+      const nextList = [...nextGenerated, ...SQL_CHALLENGES];
+      setChallengeList(nextList);
+      setGeneratedCount(nextGenerated.length);
+      handleSelectChallenge(0, nextList);
+    } catch (err) {
+      setGenError(
+        err instanceof Error ? err.message : "Failed to generate SQL task."
+      );
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const handleClearGenerated = () => {
+    clearGeneratedSandboxes("sql");
+    setChallengeList(SQL_CHALLENGES);
+    setGeneratedCount(0);
+    handleSelectChallenge(0, SQL_CHALLENGES);
   };
 
   const runQuery = useCallback(() => {
@@ -326,71 +459,148 @@ export function SqlRunnerTab() {
 
   return (
     <div className="space-y-5">
-      {/* Challenge Selector */}
-      <div className="flex flex-wrap gap-2">
-        {SQL_CHALLENGES.map((ch, idx) => (
-          <button
-            key={ch.id}
-            type="button"
-            onClick={() => handleSelectChallenge(idx)}
-            className={`px-3 py-1.5 rounded text-xs font-medium border transition-colors cursor-pointer ${
-              idx === challengeIdx
-                ? "bg-primary text-white border-primary"
-                : "bg-surface text-primary border-subtle hover:bg-page"
-            }`}
-          >
-            <span className="font-mono mr-1.5">#{idx + 1}</span>
-            {ch.title}
-          </button>
-        ))}
-      </div>
-
-      {/* Collapsible Schema Bar */}
-      <div className="bg-surface border border-subtle rounded-md overflow-hidden">
-        <button
-          type="button"
-          onClick={() => setSchemaOpen((prev) => !prev)}
-          className="w-full px-4 py-2.5 flex items-center justify-between text-left hover:bg-page/60 transition-colors cursor-pointer"
-        >
-          <span className="font-mono text-[11px] uppercase tracking-wider text-secondary">
-            Schema Reference (SQLite In-Memory)
-          </span>
-          {schemaOpen ? (
-            <ChevronUp className="w-4 h-4 text-secondary" />
-          ) : (
-            <ChevronDown className="w-4 h-4 text-secondary" />
-          )}
-        </button>
-        {schemaOpen && (
-          <div className="px-4 py-3 border-t border-subtle bg-page grid grid-cols-1 md:grid-cols-2 gap-2 font-mono text-[11px]">
-            {SCHEMA_TABLES.map((t) => (
-              <div key={t.name} className="text-secondary">
-                <span className="text-primary font-semibold">{t.name}</span>(
-                {t.cols})
-              </div>
-            ))}
+      {/* Compact Challenge Picker + Generate New Task */}
+      <div className="bg-surface border border-subtle rounded-md p-3.5 space-y-2.5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 flex-1 min-w-0">
+            <label
+              htmlFor="sql-challenge-select"
+              className="font-mono text-[11px] uppercase tracking-wider text-secondary shrink-0"
+            >
+              Challenge
+            </label>
+            <select
+              id="sql-challenge-select"
+              value={challengeIdx}
+              onChange={(e) => handleSelectChallenge(Number(e.target.value))}
+              className="flex-1 min-w-0 rounded border border-subtle bg-page px-3 py-1.5 text-sm font-medium text-primary focus:outline-none focus:border-accent"
+            >
+              {challengeList.map((ch, idx) => (
+                <option key={ch.id} value={idx}>
+                  {idx + 1}. {ch.title}
+                </option>
+              ))}
+            </select>
+            <span className="font-mono text-[11px] px-2.5 py-1 rounded border border-subtle bg-page text-secondary shrink-0">
+              {DIFFICULTY_LABEL[activeChallenge.difficulty]}
+            </span>
           </div>
-        )}
-      </div>
 
-      {/* Challenge Prompt + SQL Editor */}
-      <section className="bg-surface border border-subtle rounded-md p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-base font-semibold text-primary">
-                {activeChallenge.title}
-              </h2>
-              <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded border border-subtle bg-page text-secondary">
-                {activeChallenge.difficulty}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <select
+              aria-label="Generated task difficulty"
+              value={genDifficulty}
+              onChange={(e) =>
+                setGenDifficulty(
+                  e.target.value as "Core" | "Intermediate" | "Advanced"
+                )
+              }
+              className="rounded border border-subtle bg-page px-2.5 py-1.5 text-xs text-primary focus:outline-none focus:border-accent"
+            >
+              <option value="Core">Core</option>
+              <option value="Intermediate">Intermediate</option>
+              <option value="Advanced">Advanced</option>
+            </select>
+
+            <button
+              type="button"
+              disabled={generating}
+              onClick={handleGenerateTask}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-subtle bg-surface hover:bg-page text-xs font-medium text-accent hover:text-accent-hover transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {generating ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Plus className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {generating ? "Generating..." : "Generate New Task"}
               </span>
-            </div>
-            <p className="text-sm text-secondary mt-1">
-              {activeChallenge.prompt}
-            </p>
+            </button>
+
+            {generatedCount > 0 && (
+              <button
+                type="button"
+                onClick={handleClearGenerated}
+                className="font-mono text-[11px] text-secondary hover:text-primary px-1.5 cursor-pointer"
+              >
+                Clear Generated
+              </button>
+            )}
           </div>
         </div>
 
+        {genError && (
+          <p className="text-xs text-missed font-medium">{genError}</p>
+        )}
+      </div>
+
+      {/* Standardized 3-Block Challenge Brief */}
+      <section className="bg-surface border border-subtle rounded-md p-5 space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="space-y-1">
+            <div className="font-mono text-[11px] uppercase tracking-wider text-accent">
+              Scenario
+            </div>
+            <p className="text-xs text-primary leading-relaxed">
+              {activeChallenge.scenario}
+            </p>
+          </div>
+
+          <div className="space-y-1">
+            <div className="font-mono text-[11px] uppercase tracking-wider text-secondary">
+              Your Task
+            </div>
+            <ul className="space-y-1 text-xs text-primary leading-relaxed">
+              {activeChallenge.tasks.map((task, i) => (
+                <li key={i} className="flex items-start gap-1.5">
+                  <span className="font-mono text-accent">•</span>
+                  <span>{task}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="space-y-1">
+            <div className="font-mono text-[11px] uppercase tracking-wider text-secondary">
+              Expected Result
+            </div>
+            <p className="text-xs text-primary leading-relaxed">
+              {activeChallenge.expected_result}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Always-Readable Database Schema Card */}
+      <section className="bg-surface border border-subtle rounded-md p-4 space-y-3">
+        <div className="font-mono text-[11px] uppercase tracking-wider text-secondary">
+          Database Schema &amp; Sample Rows
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {SCHEMA_TABLES.map((table) => (
+            <div
+              key={table.name}
+              className="p-3 rounded border border-subtle bg-page space-y-1.5 font-mono text-[11px]"
+            >
+              <div className="text-primary font-semibold">{table.name}</div>
+              <div className="text-accent break-words">
+                {table.columns.join(" · ")}
+              </div>
+              <div className="pt-1 border-t border-subtle/70 space-y-0.5 text-[10px] text-secondary">
+                {table.sampleRows.map((row, idx) => (
+                  <div key={idx} className="truncate">
+                    ({row})
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* SQL Editor */}
+      <section className="bg-surface border border-subtle rounded-md p-5 space-y-4">
         {dbError && (
           <p className="text-xs text-missed font-medium">
             Database init error: {dbError}
@@ -409,25 +619,25 @@ export function SqlRunnerTab() {
           rows={6}
           spellCheck={false}
           placeholder="Write your SQL query here..."
-          className="w-full rounded border border-subtle bg-page p-3 font-mono text-xs leading-relaxed text-primary focus:outline-none focus:border-accent"
+          className="w-full rounded border border-subtle bg-[#F5F4F0] p-4 font-mono text-[13px] leading-relaxed text-primary focus:outline-none focus:border-accent"
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               disabled={!dbReady}
               onClick={runQuery}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-accent hover:bg-accent-hover text-white text-xs font-medium transition-colors cursor-pointer disabled:opacity-45"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-accent hover:bg-accent-hover text-white text-xs font-medium transition-colors cursor-pointer disabled:opacity-45"
             >
               <Play className="w-3.5 h-3.5" />
-              <span>Run Query (Ctrl+Enter)</span>
+              <span>Run Query</span>
             </button>
             <button
               type="button"
               disabled={!dbReady}
               onClick={handleCheckAnswer}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded border border-subtle bg-surface hover:bg-page text-xs font-medium text-primary transition-colors cursor-pointer disabled:opacity-45"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded border border-subtle bg-surface hover:bg-page text-xs font-medium text-primary transition-colors cursor-pointer disabled:opacity-45"
             >
               <Check className="w-3.5 h-3.5 text-solid" />
               <span>Check Answer</span>
@@ -436,26 +646,52 @@ export function SqlRunnerTab() {
               type="button"
               disabled={!dbReady}
               onClick={resetDatabase}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-subtle bg-surface hover:bg-page text-xs font-medium text-secondary hover:text-primary transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-subtle bg-surface hover:bg-page text-xs font-medium text-secondary hover:text-primary transition-colors cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset DB</span>
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setSolutionOpen((prev) => !prev)}
-            className="font-mono text-xs text-accent hover:text-accent-hover cursor-pointer"
-          >
-            {solutionOpen ? "Hide Solution" : "Reference Solution"}
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setHintOpen((prev) => !prev)}
+              className="font-mono text-xs text-secondary hover:text-primary cursor-pointer"
+            >
+              {hintOpen ? "Hide Hint" : "Show Hint"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSolutionOpen((prev) => !prev)}
+              className="font-mono text-xs text-accent hover:text-accent-hover cursor-pointer"
+            >
+              {solutionOpen ? "Hide Solution" : "Show Solution"}
+            </button>
+          </div>
         </div>
 
+        {hintOpen && (
+          <div className="p-3 rounded border border-subtle bg-page text-xs text-primary leading-relaxed">
+            <span className="font-mono text-[11px] uppercase tracking-wider text-secondary mr-2">
+              Hint:
+            </span>
+            {activeChallenge.hint}
+          </div>
+        )}
+
         {solutionOpen && (
-          <pre className="p-3 rounded border border-subtle bg-page font-mono text-xs text-primary overflow-x-auto">
-            {activeChallenge.solutionSql}
-          </pre>
+          <div className="p-4 rounded border border-subtle bg-[#F5F4F0] space-y-2">
+            <div className="font-mono text-[11px] uppercase tracking-wider text-accent">
+              Working Query
+            </div>
+            <pre className="font-mono text-xs text-primary overflow-x-auto leading-relaxed">
+              {activeChallenge.solutionSql}
+            </pre>
+            <p className="text-xs text-secondary leading-relaxed">
+              {activeChallenge.solutionNote}
+            </p>
+          </div>
         )}
 
         {checkResult && (
@@ -482,14 +718,15 @@ export function SqlRunnerTab() {
         )}
       </section>
 
-      {/* Results Table */}
+      {/* Output Table */}
       {result && (
         <section className="bg-surface border border-subtle rounded-md overflow-hidden">
           <div className="px-4 py-2.5 border-b border-subtle flex items-center justify-between font-mono text-[11px] text-secondary">
             <span>
-              Rows: <span className="text-primary">{result.values.length}</span>
+              Output ({result.values.length}{" "}
+              {result.values.length === 1 ? "row" : "rows"})
             </span>
-            {execTimeMs !== null && <span>Executed in {execTimeMs} ms</span>}
+            {execTimeMs !== null && <span>{execTimeMs} ms</span>}
           </div>
 
           {result.columns.length === 0 ? (

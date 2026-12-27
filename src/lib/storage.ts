@@ -2,10 +2,12 @@ import type {
   Concept,
   ConceptProgress,
   JdWeights,
+  ManualDrill,
   ProgressMap,
   Rating,
   SavedJdAnalysis,
   SessionConfig,
+  SqlChallenge,
   StudyAnswer,
   TopicId,
   TopicReadiness,
@@ -19,6 +21,7 @@ export const DYNAMIC_CONCEPTS_STORAGE_KEY = "qa_prep_dynamic_concepts_v1";
 export const STUDY_ANSWERS_STORAGE_KEY = "qa_study_answers_v1";
 export const STUDY_BOOKMARKS_STORAGE_KEY = "qa_study_bookmarks_v1";
 export const JD_ANALYSES_STORAGE_KEY = "qa_jd_analyses_v1";
+export const GENERATED_SANDBOXES_STORAGE_KEY = "qa_generated_sandboxes_v1";
 
 const COOLDOWN_HOURS: Record<Rating, number> = {
   solid: 24 * 7, // 7 days
@@ -253,6 +256,75 @@ export function deleteJdAnalysis(id: string): SavedJdAnalysis[] {
     }
   }
   return next;
+}
+
+export interface GeneratedSandboxesState {
+  sql: SqlChallenge[];
+  manual: ManualDrill[];
+}
+
+export function loadGeneratedSandboxes(): GeneratedSandboxesState {
+  if (typeof window === "undefined") return { sql: [], manual: [] };
+  try {
+    const raw = window.localStorage.getItem(GENERATED_SANDBOXES_STORAGE_KEY);
+    if (!raw) return { sql: [], manual: [] };
+    const parsed = JSON.parse(raw) as Partial<GeneratedSandboxesState>;
+    return {
+      sql: Array.isArray(parsed.sql) ? parsed.sql : [],
+      manual: Array.isArray(parsed.manual) ? parsed.manual : [],
+    };
+  } catch {
+    return { sql: [], manual: [] };
+  }
+}
+
+function saveGeneratedSandboxes(state: GeneratedSandboxesState): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      GENERATED_SANDBOXES_STORAGE_KEY,
+      JSON.stringify(state)
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function appendGeneratedSqlChallenge(
+  challenge: SqlChallenge
+): SqlChallenge[] {
+  const current = loadGeneratedSandboxes();
+  const nextSql = [
+    challenge,
+    ...current.sql.filter((c) => c.id !== challenge.id),
+  ];
+  saveGeneratedSandboxes({ ...current, sql: nextSql });
+  return nextSql;
+}
+
+export function appendGeneratedManualDrill(
+  drill: ManualDrill
+): ManualDrill[] {
+  const current = loadGeneratedSandboxes();
+  const nextManual = [
+    drill,
+    ...current.manual.filter((d) => d.id !== drill.id),
+  ];
+  saveGeneratedSandboxes({ ...current, manual: nextManual });
+  return nextManual;
+}
+
+export function clearGeneratedSandboxes(mode?: "sql" | "manual"): void {
+  if (typeof window === "undefined") return;
+  if (!mode) {
+    window.localStorage.removeItem(GENERATED_SANDBOXES_STORAGE_KEY);
+    return;
+  }
+  const current = loadGeneratedSandboxes();
+  saveGeneratedSandboxes({
+    sql: mode === "sql" ? [] : current.sql,
+    manual: mode === "manual" ? [] : current.manual,
+  });
 }
 
 export function saveSessionConfig(config: SessionConfig): void {
