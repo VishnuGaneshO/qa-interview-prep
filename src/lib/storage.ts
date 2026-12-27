@@ -1,3 +1,4 @@
+import type { JavaChallenge } from "@/lib/javaTypes";
 import type {
   Concept,
   ConceptProgress,
@@ -22,6 +23,7 @@ export const STUDY_ANSWERS_STORAGE_KEY = "qa_study_answers_v1";
 export const STUDY_BOOKMARKS_STORAGE_KEY = "qa_study_bookmarks_v1";
 export const JD_ANALYSES_STORAGE_KEY = "qa_jd_analyses_v1";
 export const GENERATED_SANDBOXES_STORAGE_KEY = "qa_generated_sandboxes_v1";
+export const JAVA_GENERATED_STORAGE_KEY = "qw_java_generated_v1";
 
 const COOLDOWN_HOURS: Record<Rating, number> = {
   solid: 24 * 7, // 7 days
@@ -325,6 +327,41 @@ export function clearGeneratedSandboxes(mode?: "sql" | "manual"): void {
     sql: mode === "sql" ? [] : current.sql,
     manual: mode === "manual" ? [] : current.manual,
   });
+}
+
+export function loadGeneratedJavaChallenges(): JavaChallenge[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(JAVA_GENERATED_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as JavaChallenge[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function appendGeneratedJavaChallenge(
+  challenge: JavaChallenge
+): JavaChallenge[] {
+  const current = loadGeneratedJavaChallenges();
+  const next = [challenge, ...current.filter((c) => c.id !== challenge.id)];
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(
+        JAVA_GENERATED_STORAGE_KEY,
+        JSON.stringify(next)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+  return next;
+}
+
+export function clearGeneratedJavaChallenges(): void {
+  if (typeof window === "undefined") return;
+  window.localStorage.removeItem(JAVA_GENERATED_STORAGE_KEY);
 }
 
 export function saveSessionConfig(config: SessionConfig): void {

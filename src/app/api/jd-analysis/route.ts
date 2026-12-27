@@ -70,7 +70,7 @@ Return strict JSON:
   "questions": [
     {
       "question": "<realistic, concrete interview question tied directly to the JD>",
-      "category": "<short skill/topic tag, e.g. Playwright, Selenium Java, API Testing, SQL, CI/CD, Test Strategy>",
+      "category": "<short skill/topic tag, e.g. Core Java, Playwright, Selenium Java, API Testing, SQL, CI/CD, Test Strategy>",
       "why_asked": "<1 concise sentence explaining why this JD makes this question likely>",
       "model_answer": "<clear, ready-to-speak sample answer a strong QA/SDET candidate would give; include a short fenced code or SQL snippet when relevant>",
       "concept_explanation": "<1 to 2 paragraph plain-English breakdown of the underlying concept so the candidate deeply understands how it works and why it matters>",

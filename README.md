@@ -1,36 +1,43 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Quality Workbench
+
+Interactive interview practice and skill-building workbench for test engineers and automation specialists.
+
+## Features
+
+- **Mock Interviews (`/interview`)**: Voice and text scenario interviews across single or multiple topics (`Selenium`, `Playwright`, `Postman`, `REST Assured`, `JMeter`, `SQL`, `Manual Testing`), configurable length and difficulty, Job-Targeted mode, targeted follow-ups, and structured feedback with model answers.
+- **Question Bank (`/questions`)**: Searchable and filterable study bank with on-demand AI model answers, `localStorage` caching, and bookmarks.
+- **Job Analysis (`/jd-analysis`)**: Paste a job description to extract core skills, priority focus areas, and tailored interview questions saved locally in the browser.
+- **Sandboxes (`/sandboxes`)**:
+  - **SQL Runner**: In-browser SQLite (`sql.js`) runner with pre-seeded retail order tables, reference schema, hints, and solutions.
+  - **Spot the Bug**: Interactive line-numbered debugging challenges across Selenium Java, Playwright JS, REST Assured, and JMeter.
+  - **Manual Testing Drills**: Scenario-based test design drills with an optional practice timer and structured coverage feedback.
+  - **Java Programming**: Real OpenJDK 25 compilation and test execution via OnlineCompiler.io for Core Java coding problems, Predict Output tracing with 3-way outcome checks, on-demand task generation, and optional AI code review.
+
+## Tech Stack
+
+- Next.js (App Router), React, TypeScript, Tailwind CSS
+- Plus Jakarta Sans & JetBrains Mono
+- `sql.js` (SQLite WebAssembly)
+- OnlineCompiler.io (`openjdk-25` remote Java compilation & test runner)
+- Gemini / Groq LLM integration & Tavily trend sync
+
+## Environment Variables
+
+Copy `.env.example` to `.env.local` and configure your keys:
+
+```bash
+LLM_PROVIDER=gemini          # "gemini" or "groq"
+GEMINI_API_KEY=              # Required when LLM_PROVIDER=gemini
+GROQ_API_KEY=                # Required when LLM_PROVIDER=groq
+TAVILY_API_KEY=              # Optional, used by scripts/sync-trends.mjs and /api/refill
+ONLINECOMPILER_API_KEY=      # Required for Java Programming compilation & test runs in /sandboxes
+```
 
 ## Getting Started
 
-First, run the development server:
-
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Open [http://localhost:3000](http://localhost:3000) in your browser.
