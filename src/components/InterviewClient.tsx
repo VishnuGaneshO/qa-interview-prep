@@ -63,6 +63,35 @@ interface CompletedItem {
   rating: Rating;
 }
 
+function renderFormattedText(text: string) {
+  const parts = text.split(/(```[\s\S]*?```)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("```") && part.endsWith("```")) {
+      const inner = part
+        .replace(/^```[a-zA-Z0-9_-]*\s*\n?/, "")
+        .replace(/\n?```$/, "");
+      return (
+        <pre
+          key={idx}
+          className="my-2.5 p-3 rounded border border-subtle bg-surface font-mono text-xs text-primary overflow-x-auto leading-relaxed"
+        >
+          {inner}
+        </pre>
+      );
+    }
+    const trimmed = part.trim();
+    if (!trimmed) return null;
+    return (
+      <p
+        key={idx}
+        className="text-sm text-primary leading-relaxed whitespace-pre-line"
+      >
+        {trimmed}
+      </p>
+    );
+  });
+}
+
 export function InterviewClient({
   staticConcepts,
   syncMeta,
@@ -745,36 +774,38 @@ export function InterviewClient({
                 {/* Evaluation & Self-Rating Block */}
                 {phase === "evaluated" && evaluation && (
                   <section className="bg-surface border border-subtle rounded-md p-5 space-y-5">
+                    {/* Assessment Header */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-subtle">
                       <div>
                         <span className="font-mono text-[11px] uppercase tracking-wider text-secondary">
-                          Evaluation & Source Reference
+                          Assessment Summary
                         </span>
                         <h2 className="text-base font-semibold text-primary mt-0.5">
-                          {evaluation.score_summary}
+                          {currentConcept.title}
                         </h2>
                       </div>
                       <span
-                        className={`font-mono text-xs uppercase px-2.5 py-1 rounded border self-start sm:self-auto ${
-                          evaluation.accuracy_rating === "solid"
+                        className={`font-mono text-xs px-2.5 py-1 rounded border self-start sm:self-auto ${
+                          evaluation.verdict === "Solid"
                             ? "text-solid border-solid/30 bg-solid/5"
-                            : evaluation.accuracy_rating === "shaky"
+                            : evaluation.verdict === "Partially Correct"
                             ? "text-shaky border-shaky/30 bg-shaky/5"
                             : "text-missed border-missed/30 bg-missed/5"
                         }`}
                       >
-                        Suggested: {evaluation.accuracy_rating}
+                        {evaluation.verdict}
                       </span>
                     </div>
 
+                    {/* What you got right / What to improve */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="p-3.5 rounded border border-subtle bg-page space-y-2">
                         <div className="font-mono text-[11px] uppercase tracking-wider text-solid">
-                          Covered Points
+                          What You Got Right
                         </div>
-                        {evaluation.covered_points.length > 0 ? (
-                          <ul className="space-y-1.5 text-xs text-primary">
-                            {evaluation.covered_points.map((pt, i) => (
+                        {evaluation.what_you_got_right.length > 0 ? (
+                          <ul className="space-y-1.5 text-xs text-primary leading-relaxed">
+                            {evaluation.what_you_got_right.map((pt, i) => (
                               <li key={i} className="flex items-start gap-2">
                                 <Check className="w-3.5 h-3.5 text-solid shrink-0 mt-0.5" />
                                 <span>{pt}</span>
@@ -783,18 +814,18 @@ export function InterviewClient({
                           </ul>
                         ) : (
                           <p className="text-xs text-secondary">
-                            None clearly demonstrated.
+                            No core points clearly demonstrated in this attempt.
                           </p>
                         )}
                       </div>
 
                       <div className="p-3.5 rounded border border-subtle bg-page space-y-2">
                         <div className="font-mono text-[11px] uppercase tracking-wider text-missed">
-                          Missed Points
+                          What to Improve
                         </div>
-                        {evaluation.missed_points.length > 0 ? (
-                          <ul className="space-y-1.5 text-xs text-primary">
-                            {evaluation.missed_points.map((pt, i) => (
+                        {evaluation.what_was_missing.length > 0 ? (
+                          <ul className="space-y-1.5 text-xs text-primary leading-relaxed">
+                            {evaluation.what_was_missing.map((pt, i) => (
                               <li key={i} className="flex items-start gap-2">
                                 <span className="font-mono text-missed shrink-0">
                                   -
@@ -811,23 +842,79 @@ export function InterviewClient({
                       </div>
                     </div>
 
-                    {evaluation.feedback && (
-                      <p className="text-sm text-primary leading-relaxed">
-                        {evaluation.feedback}
-                      </p>
+                    {/* Concept Explained */}
+                    {evaluation.concept_explanation && (
+                      <div className="space-y-2">
+                        <div className="font-mono text-[11px] uppercase tracking-wider text-secondary">
+                          Concept Explained
+                        </div>
+                        <div className="text-sm text-primary leading-[1.7] whitespace-pre-line">
+                          {evaluation.concept_explanation}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Model Answer */}
+                    {evaluation.model_answer && (
+                      <div className="p-4 rounded-md border border-subtle bg-[#F5F4F0] space-y-2">
+                        <div className="font-mono text-[11px] uppercase tracking-wider text-accent">
+                          Model Answer
+                        </div>
+                        <div className="space-y-2">
+                          {renderFormattedText(evaluation.model_answer)}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Key Takeaways */}
+                    {evaluation.key_takeaways.length > 0 && (
+                      <div className="space-y-2">
+                        <div className="font-mono text-[11px] uppercase tracking-wider text-secondary">
+                          Key Takeaways
+                        </div>
+                        <ul className="space-y-1.5 text-xs text-primary leading-relaxed">
+                          {evaluation.key_takeaways.map((tk, i) => (
+                            <li key={i} className="flex items-start gap-2">
+                              <span className="font-mono text-accent shrink-0">
+                                •
+                              </span>
+                              <span>{tk}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
                     )}
 
                     {/* Source Reference & Outdated Callout */}
                     <div className="space-y-2">
-                      <div className="flex items-center gap-2 font-mono text-xs text-secondary bg-page px-3 py-2 rounded border border-subtle">
-                        <FileText className="w-3.5 h-3.5 shrink-0" />
-                        <span>
-                          Review source: {currentConcept.source.file_name}
-                          {currentConcept.source.page_number !== null
-                            ? ` — Page ${currentConcept.source.page_number}`
-                            : " (Seed Curriculum)"}
-                        </span>
-                      </div>
+                      {(evaluation.source_reference ?? currentConcept.source)
+                        .type === "user_pdf" ||
+                      (evaluation.source_reference ?? currentConcept.source)
+                        .page_number !== null ? (
+                        <div className="flex items-center gap-2 font-mono text-xs text-secondary bg-page px-3 py-2 rounded border border-subtle">
+                          <FileText className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            Source:{" "}
+                            {
+                              (
+                                evaluation.source_reference ??
+                                currentConcept.source
+                              ).file_name
+                            }
+                            {(
+                              evaluation.source_reference ??
+                              currentConcept.source
+                            ).page_number !== null
+                              ? ` — Page ${
+                                  (
+                                    evaluation.source_reference ??
+                                    currentConcept.source
+                                  ).page_number
+                                }`
+                              : ""}
+                          </span>
+                        </div>
+                      ) : null}
 
                       {currentConcept.freshness?.status === "outdated" &&
                         currentConcept.freshness.conflict_note && (

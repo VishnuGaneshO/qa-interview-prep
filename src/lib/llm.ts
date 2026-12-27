@@ -5,6 +5,7 @@ export interface LlmOptions {
   userPrompt: string;
   jsonMode?: boolean;
   temperature?: number;
+  maxTokens?: number;
 }
 
 function getProvider(): LlmProvider {
@@ -82,6 +83,7 @@ async function callGroq({
   userPrompt,
   jsonMode = false,
   temperature = 0.4,
+  maxTokens = 3072,
 }: LlmOptions): Promise<string> {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) {
@@ -96,7 +98,7 @@ async function callGroq({
   const body: Record<string, unknown> = {
     model,
     temperature,
-    max_completion_tokens: 2048,
+    max_completion_tokens: Math.max(2048, maxTokens),
     messages: [
       { role: "system", content: systemPrompt },
       { role: "user", content: userPrompt },

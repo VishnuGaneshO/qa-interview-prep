@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { generateJson } from "@/lib/llm";
 import type {
   Concept,
+  EvaluationVerdict,
   InterviewEvaluation,
   InterviewMode,
   Rating,
@@ -46,14 +47,19 @@ export async function POST(req: Request) {
         : "None";
 
       const result = await generateJson<AskResponse>({
-        systemPrompt: `You are a senior QA & Test Automation Lead conducting a realistic technical mock interview.
-Ask ONE practical, real-world scenario question testing the given concept.
+        systemPrompt: `You are a Senior QA Lead / SDET interviewer conducting a real technical round.
+Ask ONE clear, realistic interview question testing the given concept.
+
+Guidelines:
+- Avoid vague or overly generic one-liners (e.g. "Explain X").
+- When the concept is practical (Selenium waits, Playwright locators, API status codes, Rest Assured specs, SQL JOINs, JMeter thread groups, etc.), frame it with a brief, concrete engineering scenario or a direct "how and why" angle so the candidate immediately understands what is being asked.
+- Keep the question focused on ONE clear idea at a time (2 to 4 sentences max).
 ${
   body.isRapid
-    ? "This is a Rapid 2-Min Revision mode: keep the scenario crisp and focused (2-3 sentences max) so it can be answered quickly."
-    : "Frame it around a realistic engineering situation (flaky CI test, production bug, API regression, slow query, etc.) without giving away the answer."
+    ? "- This is Rapid Revision mode: keep it crisp (2 sentences max)."
+    : ""
 }
-NEVER repeat or closely paraphrase any of the previously used scenarios listed below.
+- NEVER repeat or closely paraphrase any of the previously used scenarios listed below.
 
 Return valid JSON:
 {
@@ -128,23 +134,25 @@ ${userAnswer}`,
         : "";
 
       const result = await generateJson<InterviewEvaluation>({
-        systemPrompt: `You are a senior QA & Test Automation Lead grading a mock interview answer.
-Compare the candidate's response against the concept's key points. Be fair, direct, and constructive.
+        systemPrompt: `You are a Senior QA Lead / SDET interviewer grading a candidate's mock interview answer and providing genuinely educational coaching.
+Compare the candidate's response against the concept's key points. Do NOT include numeric scores or percentages.
 
-Return valid JSON:
+Return strict JSON:
 {
-  "accuracy_rating": "solid" | "shaky" | "missed",
-  "score_summary": "<1 concise sentence summarizing performance>",
-  "covered_points": ["<key point the candidate demonstrated>"],
-  "missed_points": ["<important point or nuance the candidate missed or got wrong>"],
-  "feedback": "<2-3 sentences of concrete technical coaching>"
+  "verdict": "Solid" | "Partially Correct" | "Needs Work",
+  "what_you_got_right": ["<1 to 3 clear points acknowledging accurate parts of the user's answer, or [] if skipped/incorrect>"],
+  "what_was_missing": ["<specific gaps, misconceptions, or edge cases the user missed>"],
+  "concept_explanation": "<1 to 2 thorough, clear paragraphs in plain English explaining how the underlying QA/automation concept works and why it matters in real projects>",
+  "model_answer": "<a strong, ready-to-speak sample answer structured the way a confident mid-to-senior QA engineer would deliver it in an interview; include a brief fenced code or SQL snippet if relevant>",
+  "key_takeaways": ["<takeaway 1>", "<takeaway 2>", "<takeaway 3>"]
 }
 
-Rating rubric:
-- "solid": Covered almost all key points accurately with sound reasoning.
-- "shaky": Got the general idea or partial answer, but missed important edge cases or had minor inaccuracies.
-- "missed": Incorrect, too vague, or missed the core mechanism.`,
-        userPrompt: `Concept: ${concept.title}
+Verdict rubric:
+- "Solid": Covered almost all key points accurately with sound practical reasoning.
+- "Partially Correct": Got the general idea or partial answer, but missed important edge cases or had minor inaccuracies.
+- "Needs Work": Incorrect, too vague, or missed the core mechanism.`,
+        userPrompt: `Topic: ${concept.topic}
+Concept: ${concept.title}
 Key Points:
 ${concept.key_points.map((p) => `- ${p}`).join("\n")}
 
@@ -154,25 +162,37 @@ ${question}
 Candidate Answer:
 ${userAnswer}${followupSection}`,
         temperature: 0.25,
+        maxTokens: 3072,
       });
 
-      const validRating: Rating =
-        result.accuracy_rating === "solid" ||
-        result.accuracy_rating === "shaky" ||
-        result.accuracy_rating === "missed"
-          ? result.accuracy_rating
+      const verdict: EvaluationVerdict =
+        result.verdict === "Solid" ||
+        result.verdict === "Partially Correct" ||
+        result.verdict === "Needs Work"
+          ? result.verdict
+          : "Partially Correct";
+
+      const accuracy_rating: Rating =
+        verdict === "Solid"
+          ? "solid"
+          : verdict === "Needs Work"
+          ? "missed"
           : "shaky";
 
       return NextResponse.json({
-        accuracy_rating: validRating,
-        score_summary: result.score_summary || "Evaluation complete.",
-        covered_points: Array.isArray(result.covered_points)
-          ? result.covered_points
+        verdict,
+        accuracy_rating,
+        what_you_got_right: Array.isArray(result.what_you_got_right)
+          ? result.what_you_got_right
           : [],
-        missed_points: Array.isArray(result.missed_points)
-          ? result.missed_points
+        what_was_missing: Array.isArray(result.what_was_missing)
+          ? result.what_was_missing
           : [],
-        feedback: result.feedback || "",
+        concept_explanation: result.concept_explanation || "",
+        model_answer: result.model_answer || "",
+        key_takeaways: Array.isArray(result.key_takeaways)
+          ? result.key_takeaways.slice(0, 3)
+          : [],
         source_reference: concept.source,
       });
     }
