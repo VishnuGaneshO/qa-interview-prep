@@ -113,6 +113,10 @@ export interface BugChallenge {
   title: string;
   difficulty: "easy" | "medium" | "hard";
   language: string;
+  scenario: string;
+  tasks: string[];
+  expected_result: string;
+  hint: string;
   code: string;
   bug_lines: number[];
   explanation: string;
@@ -126,7 +130,23 @@ export interface ManualDrill {
   difficulty: "easy" | "medium" | "hard";
   time_limit_seconds: number;
   scenario: string;
+  tasks: string[];
+  expected_result: string;
   expected_areas: string[];
+}
+
+export interface SqlChallenge {
+  id: string;
+  title: string;
+  difficulty: "easy" | "medium" | "hard";
+  scenario: string;
+  tasks: string[];
+  expected_result: string;
+  hint: string;
+  starterSql: string;
+  solutionSql: string;
+  solutionNote: string;
+  orderByMatters?: boolean;
 }
 
 export interface StudyAnswer {

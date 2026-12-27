@@ -29,7 +29,6 @@ type SandboxTab = "sql" | "bug" | "manual";
 
 export function SandboxesClient({
   staticConcepts,
-  syncMeta,
   bugChallenges,
   manualDrills,
 }: SandboxesClientProps) {
@@ -56,11 +55,7 @@ export function SandboxesClient({
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-page">
-      <AppSidebar
-        readiness={readiness}
-        concepts={concepts}
-        syncMeta={syncMeta}
-      />
+      <AppSidebar readiness={readiness} />
 
       <main className="flex-1 px-5 py-7 md:px-10 md:py-9">
         <div className="max-w-[860px] mx-auto space-y-6">
@@ -71,17 +66,17 @@ export function SandboxesClient({
               </h1>
               <p className="text-sm text-secondary mt-1">
                 Hands-on SQL data validation, automation bug spotting, and
-                timed manual testing drills.
+                manual test design drills.
               </p>
             </div>
 
-            {/* Clean Horizontal Underline Tabs */}
+            {/* Clean 3-Tab Switcher */}
             <div className="flex items-center gap-6 border-b border-subtle">
               {(
                 [
                   { id: "sql", label: "SQL Runner" },
                   { id: "bug", label: "Spot the Bug" },
-                  { id: "manual", label: "Manual Drills" },
+                  { id: "manual", label: "Manual Testing Drills" },
                 ] as const
               ).map((tab) => {
                 const isActive = activeTab === tab.id;

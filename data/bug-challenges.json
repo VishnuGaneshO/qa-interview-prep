@@ -5,6 +5,14 @@
     "title": "Mixed Implicit and Explicit Waits Causing Unpredictable Timeouts",
     "difficulty": "medium",
     "language": "java",
+    "scenario": "A checkout error-banner test intermittently hangs for 10 to 15 seconds in CI even though the explicit wait timeout is set to 5 seconds.",
+    "tasks": [
+      "Click the line(s) causing the conflicting wait behavior.",
+      "Explain why mixing these wait strategies leads to unpredictable delays.",
+      "Describe the clean fix for Selenium 4."
+    ],
+    "expected_result": "The test should poll exclusively with WebDriverWait for up to 5 seconds without implicit wait interference.",
+    "hint": "Check line 2: how does a global implicit wait interact with WebDriverWait's internal findElement calls?",
     "code": "WebDriver driver = new ChromeDriver();\ndriver.manage().timeouts().implicitlyWait(Duration.ofSeconds(10));\ndriver.get(\"https://app.example.com/checkout\");\n\nWebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(5));\nWebElement toast = wait.until(ExpectedConditions.visibilityOfElementLocated(By.id(\"error-toast\")));\nassertTrue(toast.isDisplayed());",
     "bug_lines": [2, 6],
     "explanation": "Mixing implicit wait (10s) with explicit WebDriverWait (5s) causes Selenium's internal findElement calls to block for the implicit timeout before returning to the explicit wait loop, leading to 10-15s unpredictable delays or masked failures.",
@@ -16,6 +24,14 @@
     "title": "Cached WebElement Triggers StaleElementReferenceException",
     "difficulty": "hard",
     "language": "java",
+    "scenario": "A profile update test passes locally but throws StaleElementReferenceException right before clicking Save when React re-renders the form after email blur validation.",
+    "tasks": [
+      "Identify the lines where a stale DOM reference is created and reused.",
+      "Explain why the element becomes detached.",
+      "Describe how to re-locate it safely."
+    ],
+    "expected_result": "The test should store a By locator and wait for the button to be clickable after the re-render before clicking.",
+    "hint": "Look at when submitBtn is found relative to the Keys.TAB blur event that triggers a React re-render.",
     "code": "WebElement submitBtn = driver.findElement(By.id(\"save-profile\"));\ndriver.findElement(By.id(\"email-input\")).sendKeys(\"qa@example.com\");\n// Triggering email validation re-renders the form container via React\ndriver.findElement(By.id(\"email-input\")).sendKeys(Keys.TAB);\nsubmitBtn.click();",
     "bug_lines": [1, 5],
     "explanation": "submitBtn is located and cached before the DOM re-render triggered by Keys.TAB. Calling submitBtn.click() on the detached node throws StaleElementReferenceException. Re-locate using By after the re-render settles.",
@@ -27,6 +43,13 @@
     "title": "Missing await on Web-First Assertion Causes False Green Test",
     "difficulty": "easy",
     "language": "javascript",
+    "scenario": "A settings page test always reports green in CI, even when QA manually breaks the confirmation banner endpoint.",
+    "tasks": [
+      "Click the line with the silent false-positive bug.",
+      "Explain why Playwright finishes the test before the assertion fails."
+    ],
+    "expected_result": "The test should properly await Playwright's auto-retrying web-first assertion so it fails if the banner never appears.",
+    "hint": "Check every async Playwright call and assertion for a missing await keyword.",
     "code": "test('displays confirmation banner after submit', async ({ page }) => {\n  await page.goto('/settings');\n  await page.getByRole('button', { name: 'Save Changes' }).click();\n  const banner = page.getByRole('status');\n  expect(banner).toBeVisible();\n});",
     "bug_lines": [5],
     "explanation": "Playwright's web-first assertion expect(locator).toBeVisible() is asynchronous and returns a Promise. Without await, the test finishes before the assertion resolves, passing even if the banner never appears.",
@@ -38,6 +61,13 @@
     "title": "Race Condition Between click() and waitForResponse()",
     "difficulty": "medium",
     "language": "javascript",
+    "scenario": "An invoice creation test occasionally times out waiting for the POST /api/invoices response when the backend responds faster than usual.",
+    "tasks": [
+      "Select the lines creating the network race condition.",
+      "Explain how to register the response listener before triggering the click."
+    ],
+    "expected_result": "The test should start waitForResponse and click() concurrently using Promise.all so fast responses are never missed.",
+    "hint": "If click() finishes after the API responds, what happens when waitForResponse() starts on the next line?",
     "code": "test('creates new invoice via API', async ({ page }) => {\n  await page.goto('/invoices');\n  await page.getByRole('button', { name: 'Create Invoice' }).click();\n  const response = await page.waitForResponse('**/api/invoices');\n  expect(response.status()).toBe(201);\n});",
     "bug_lines": [3, 4],
     "explanation": "Awaiting click() before calling waitForResponse() introduces a race condition: if the POST /api/invoices response returns before waitForResponse() starts listening, the test hangs until timeout. Wrap both in Promise.all.",
@@ -49,6 +79,13 @@
     "title": "Mutating Shared RequestSpecification Leaks Headers Across Parallel Tests",
     "difficulty": "hard",
     "language": "java",
+    "scenario": "When running API tests in parallel, non-admin endpoint tests randomly receive 200 instead of 403 because they inherit an admin header.",
+    "tasks": [
+      "Identify the lines sharing and mutating state across tests.",
+      "Explain how to isolate RequestSpecification instances per test."
+    ],
+    "expected_result": "Each test should receive a fresh RequestSpecification from a factory method so headers never leak across threads.",
+    "hint": "Look at the static RequestSpecification field in BaseTest.java.",
     "code": "// BaseTest.java\npublic static RequestSpecification baseSpec = new RequestSpecBuilder()\n  .setBaseUri(\"https://api.example.com\")\n  .build();\n\n// AdminTest.java\ngiven().spec(baseSpec).header(\"X-Admin-Token\", \"secret-123\")\n  .when().get(\"/v1/users\")\n  .then().statusCode(200);",
     "bug_lines": [2, 7],
     "explanation": "Sharing a single mutable static RequestSpecification across tests causes headers or query params added in one test (or parallel thread) to bleed into subsequent tests. Create a factory method returning a fresh RequestSpecification per test.",
@@ -57,9 +94,16 @@
   {
     "id": "bug-ra-gpath-string-vs-int",
     "topic": "rest_assured",
-    "title": "GPath Assertion Fails Due to Type Mismatch and Unescaped Dot",
+    "title": "GPath Assertion Fails Due to Type Mismatch",
     "difficulty": "medium",
     "language": "java",
+    "scenario": "An order API test fails its body assertions even though the JSON response clearly contains 3 items and a total of 49.99.",
+    "tasks": [
+      "Select the two assertion lines with type mismatches.",
+      "Explain how Rest Assured types size() and JSON decimal numbers by default."
+    ],
+    "expected_result": "The assertions should compare size() against Integer 3 and total against Float 49.99f (or configure BigDecimal).",
+    "hint": "Check the Java types passed into equalTo(...) on lines 5 and 6.",
     "code": "given()\n  .when().get(\"/v1/orders/1042\")\n  .then()\n  .statusCode(200)\n  .body(\"data.items.size()\", equalTo(\"3\"))\n  .body(\"data.total\", equalTo(49.99));",
     "bug_lines": [5, 6],
     "explanation": "1) size() returns an Integer (3), not a String (\"3\"), so equalTo(\"3\") always fails. 2) Rest Assured parses JSON floats as Float by default unless configured with BigDecimal, so equalTo(49.99) (Double) fails against 49.99f.",
@@ -68,9 +112,16 @@
   {
     "id": "bug-jm-csv-sharing-mode",
     "topic": "jmeter",
-    "title": "CSV Data Set Config Exhausts Unique Logins Early in Thread Group",
+    "title": "CSV Data Set Config Collides on Identical Logins Across Threads",
     "difficulty": "medium",
     "language": "xml",
+    "scenario": "During a 50-user JMeter load test, every virtual user logs in with row 1 of users.csv instead of using unique accounts.",
+    "tasks": [
+      "Select the CSVDataSet properties causing every thread to reuse row 1.",
+      "Explain which shareMode and recycle settings ensure unique user credentials."
+    ],
+    "expected_result": "Each thread should pull a unique row from users.csv using shareMode.all (and stop if unique rows are exhausted).",
+    "hint": "Check what shareMode.thread does when multiple virtual users start.",
     "code": "<CSVDataSet testname=\"User Credentials\">\n  <stringProp name=\"filename\">users.csv</stringProp>\n  <stringProp name=\"recycle\">true</stringProp>\n  <stringProp name=\"stopThread\">false</stringProp>\n  <stringProp name=\"shareMode\">shareMode.thread</stringProp>\n</CSVDataSet>",
     "bug_lines": [3, 5],
     "explanation": "With shareMode.thread, every virtual user reads from the start of users.csv independently and collides on row 1 (same user logging in concurrently). Set shareMode.all for unique users across threads, and recycle=false with stopThread=true if rows must not repeat.",
@@ -82,6 +133,13 @@
     "title": "Silent Failure: JMeter Reports 0% Error Despite Application Error Body",
     "difficulty": "easy",
     "language": "groovy",
+    "scenario": "A JMeter test reports 100% success, yet server logs show every login request failed with an Invalid CSRF JSON payload.",
+    "tasks": [
+      "Identify why JMeter is not marking the sampler as failed.",
+      "Explain how to fail the sampler on HTTP 200 application errors."
+    ],
+    "expected_result": "JMeter should inspect the response body and mark the sample failed when an error payload is detected.",
+    "hint": "JMeter only auto-fails non-2xx/3xx HTTP status codes unless you add an assertion or setSuccessful(false).",
     "code": "// JSR223 PostProcessor checking login response\nString body = prev.getResponseDataAsString();\nlog.info(\"Response: \" + body);\n// Response is HTTP 200 OK with {\"status\":\"ERROR\",\"message\":\"Invalid CSRF\"}\n// No Response Assertion or prev.setSuccessful(false) is set!",
     "bug_lines": [4, 5],
     "explanation": "JMeter only marks a sampler failed on non-2xx/3xx HTTP status codes. When an API returns HTTP 200 with an error payload, JMeter reports 0% errors unless a Response Assertion or prev.setSuccessful(false) explicitly fails the sample.",
