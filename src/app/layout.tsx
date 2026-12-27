@@ -18,7 +18,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "QA Interview Prep",
   description:
-    "Interactive mock interviews and spaced-repetition prep for QA and Test Automation engineers.",
+    "Interactive mock interviews, Q&A study bank, JD analysis, and hands-on sandboxes for QA and Test Automation engineers.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -27,9 +27,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${plusJakartaSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-page text-primary font-sans selection:bg-[#0F766E]/15 selection:text-[#18181B]">
+      <body className="min-h-full bg-page text-primary font-sans overflow-x-clip selection:bg-[#0F766E]/15 selection:text-[#18181B]">
         <TopNav />
-        {children}
+        <div className="w-full min-h-[calc(100vh-4rem)] bg-page">
+          {children}
+        </div>
       </body>
     </html>
   );

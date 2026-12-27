@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Loader2, Plus } from "lucide-react";
 import { ManualDrillsTab } from "@/components/sandboxes/ManualDrillsTab";
 import { SpotBugTab } from "@/components/sandboxes/SpotBugTab";
 import { SqlRunnerTab } from "@/components/sandboxes/SqlRunnerTab";
@@ -19,61 +20,105 @@ interface SandboxesClientProps {
 }
 
 type SandboxTab = "sql" | "bug" | "manual";
+export type SandboxDifficulty = "Core" | "Intermediate" | "Advanced";
 
 export function SandboxesClient({
   bugChallenges,
   manualDrills,
 }: SandboxesClientProps) {
   const [activeTab, setActiveTab] = useState<SandboxTab>("sql");
+  const [genDifficulty, setGenDifficulty] =
+    useState<SandboxDifficulty>("Intermediate");
+  const [generating, setGenerating] = useState(false);
+  const [generateNonce, setGenerateNonce] = useState(0);
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-page">
-      <main className="max-w-[860px] mx-auto px-6 py-8 md:py-10 space-y-6">
-        <header className="space-y-4">
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight text-primary">
-              Interactive Sandboxes
-            </h1>
-            <p className="text-sm text-secondary mt-1">
-              Hands-on SQL data validation, automation bug spotting, and manual
-              test design drills.
-            </p>
-          </div>
+    <div className="min-h-[calc(100vh-4rem)] flex flex-col">
+      {/* Slim Sub-Header Bar */}
+      <div className="bg-surface w-full border-b border-subtle px-4 sm:px-6 lg:px-10 xl:px-12 flex flex-wrap items-center justify-between gap-3">
+        {/* Left: 3 Tabs */}
+        <div className="flex items-center gap-6 overflow-x-auto overflow-y-hidden sm:overflow-visible [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+          {(
+            [
+              { id: "sql", label: "SQL Runner" },
+              { id: "bug", label: "Spot the Bug" },
+              { id: "manual", label: "Manual Testing Drills" },
+            ] as const
+          ).map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`relative py-3.5 text-sm font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                  isActive
+                    ? "text-accent after:content-[''] after:absolute after:left-0 after:right-0 after:bottom-0 after:h-[2px] after:bg-accent"
+                    : "text-secondary hover:text-primary"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
 
-          {/* Clean 3-Tab Switcher */}
-          <div className="flex items-center gap-6 border-b border-subtle">
-            {(
-              [
-                { id: "sql", label: "SQL Runner" },
-                { id: "bug", label: "Spot the Bug" },
-                { id: "manual", label: "Manual Testing Drills" },
-              ] as const
-            ).map((tab) => {
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`pb-2.5 text-sm font-medium border-b-2 transition-colors cursor-pointer -mb-px ${
-                    isActive
-                      ? "border-accent text-primary"
-                      : "border-transparent text-secondary hover:text-primary"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-        </header>
+        {/* Right: Difficulty Dropdown + Generate New Task */}
+        <div className="flex items-center gap-2 py-2">
+          <select
+            aria-label="Generated task difficulty"
+            value={genDifficulty}
+            onChange={(e) =>
+              setGenDifficulty(e.target.value as SandboxDifficulty)
+            }
+            className="rounded border border-subtle bg-page px-2.5 py-1.5 text-base sm:text-xs text-primary focus:outline-none focus:border-accent"
+          >
+            <option value="Core">Core</option>
+            <option value="Intermediate">Intermediate</option>
+            <option value="Advanced">Advanced</option>
+          </select>
 
-        {activeTab === "sql" && <SqlRunnerTab />}
-        {activeTab === "bug" && (
-          <SpotBugTab initialChallenges={bugChallenges} />
+          <button
+            type="button"
+            disabled={generating}
+            onClick={() => setGenerateNonce((n) => n + 1)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-subtle bg-surface hover:bg-page text-xs font-medium text-accent hover:text-accent-hover transition-colors cursor-pointer disabled:opacity-50"
+          >
+            {generating ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Plus className="w-3.5 h-3.5" />
+            )}
+            <span>{generating ? "Generating..." : "Generate New Task"}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 3-Pane Workspace Body */}
+      <div className="flex-1 flex flex-col">
+        {activeTab === "sql" && (
+          <SqlRunnerTab
+            genDifficulty={genDifficulty}
+            generateNonce={generateNonce}
+            onGeneratingChange={setGenerating}
+          />
         )}
-        {activeTab === "manual" && <ManualDrillsTab drills={manualDrills} />}
-      </main>
+        {activeTab === "bug" && (
+          <SpotBugTab
+            initialChallenges={bugChallenges}
+            generateNonce={generateNonce}
+            onGeneratingChange={setGenerating}
+          />
+        )}
+        {activeTab === "manual" && (
+          <ManualDrillsTab
+            drills={manualDrills}
+            genDifficulty={genDifficulty}
+            generateNonce={generateNonce}
+            onGeneratingChange={setGenerating}
+          />
+        )}
+      </div>
     </div>
   );
 }

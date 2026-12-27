@@ -3,13 +3,13 @@ import { ArrowRight, Mic, Target, Terminal } from "lucide-react";
 
 export default function LandingPage() {
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-page text-primary flex flex-col">
+    <div className="min-h-[calc(100vh-4rem)] bg-page text-primary flex flex-col justify-between">
       {/* Main Content */}
       <main className="flex-1">
         {/* Split Hero */}
-        <section className="max-w-6xl mx-auto px-6 py-16 md:py-24 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+        <section className="w-full px-4 sm:px-6 lg:px-10 xl:px-12 py-14 md:py-20 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           <div className="lg:col-span-6 space-y-6">
-            <span className="inline-block font-mono text-[11px] uppercase tracking-wider px-2.5 py-1 rounded border border-accent/30 bg-accent/5 text-accent">
+            <span className="inline-block font-mono text-[11px] uppercase tracking-wider px-2.5 py-1 rounded border border-accent/30 bg-accent-tint text-accent">
               QA &amp; TEST AUTOMATION INTERVIEW PREP
             </span>
 
@@ -81,10 +81,13 @@ WHERE p.payment_id IS NULL;`}
           </div>
         </section>
 
-        {/* Bottom Feature Columns */}
+        {/* Bottom Feature Band (divided by 1px #DFDED8 vertical hairlines) */}
         <section className="border-t border-subtle bg-surface">
-          <div className="max-w-6xl mx-auto px-6 py-14 grid grid-cols-1 md:grid-cols-3 gap-8">
-            <Link href="/interview" className="space-y-2.5 block group">
+          <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-subtle">
+            <Link
+              href="/interview"
+              className="p-8 lg:p-10 space-y-2.5 block group hover:bg-page/50 transition-colors"
+            >
               <div className="w-8 h-8 rounded border border-subtle bg-page flex items-center justify-center text-accent">
                 <Mic className="w-4 h-4" strokeWidth={1.5} />
               </div>
@@ -97,7 +100,10 @@ WHERE p.payment_id IS NULL;`}
               </p>
             </Link>
 
-            <Link href="/jd-analysis" className="space-y-2.5 block group">
+            <Link
+              href="/jd-analysis"
+              className="p-8 lg:p-10 space-y-2.5 block group hover:bg-page/50 transition-colors"
+            >
               <div className="w-8 h-8 rounded border border-subtle bg-page flex items-center justify-center text-accent">
                 <Target className="w-4 h-4" strokeWidth={1.5} />
               </div>
@@ -110,7 +116,10 @@ WHERE p.payment_id IS NULL;`}
               </p>
             </Link>
 
-            <Link href="/sandboxes" className="space-y-2.5 block group">
+            <Link
+              href="/sandboxes"
+              className="p-8 lg:p-10 space-y-2.5 block group hover:bg-page/50 transition-colors"
+            >
               <div className="w-8 h-8 rounded border border-subtle bg-page flex items-center justify-center text-accent">
                 <Terminal className="w-4 h-4" strokeWidth={1.5} />
               </div>
@@ -125,6 +134,28 @@ WHERE p.payment_id IS NULL;`}
           </div>
         </section>
       </main>
+
+      {/* Minimal Footer */}
+      <footer className="w-full border-t border-subtle bg-page px-4 sm:px-6 lg:px-10 xl:px-12 py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-secondary">
+        <div className="flex flex-wrap items-center gap-5">
+          <span className="font-semibold text-primary">QA Prep</span>
+          <Link href="/interview" className="hover:text-primary transition-colors">
+            Mock Interviews
+          </Link>
+          <Link href="/questions" className="hover:text-primary transition-colors">
+            Q&amp;A Bank
+          </Link>
+          <Link href="/jd-analysis" className="hover:text-primary transition-colors">
+            JD Analysis
+          </Link>
+          <Link href="/sandboxes" className="hover:text-primary transition-colors">
+            Sandboxes
+          </Link>
+        </div>
+        <span className="font-mono text-[11px]">
+          Saved history and bookmarks stay local in your browser.
+        </span>
+      </footer>
     </div>
   );
 }

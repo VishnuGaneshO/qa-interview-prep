@@ -2,9 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
+  ArrowLeft,
   Bookmark,
-  ChevronDown,
-  ChevronUp,
   FileText,
   RefreshCw,
   Search,
@@ -34,7 +33,17 @@ const DIFFICULTY_LABEL: Record<Concept["difficulty"], string> = {
   hard: "Advanced",
 };
 
-function renderFormattedBreakdown(text: string) {
+const TOPIC_NAV_LABELS: Record<TopicId, string> = {
+  selenium_java: "Selenium Java",
+  playwright_js: "Playwright JS",
+  postman_api: "Postman API",
+  rest_assured: "Rest Assured",
+  jmeter: "JMeter",
+  sql_basics: "SQL",
+  manual_testing: "Manual QA",
+};
+
+function renderFormattedText(text: string) {
   const parts = text.split(/(```[\s\S]*?```)/g);
   return parts.map((part, idx) => {
     if (part.startsWith("```") && part.endsWith("```")) {
@@ -44,7 +53,7 @@ function renderFormattedBreakdown(text: string) {
       return (
         <pre
           key={idx}
-          className="my-2.5 p-3 rounded border border-subtle bg-page font-mono text-xs text-primary overflow-x-auto leading-relaxed"
+          className="my-2.5 p-3 rounded border border-subtle bg-surface font-mono text-xs text-primary overflow-x-auto leading-relaxed"
         >
           {inner}
         </pre>
@@ -74,9 +83,11 @@ export function QuestionsClient({ staticConcepts }: QuestionsClientProps) {
   const [topicFilter, setTopicFilter] = useState<TopicId | "all">("all");
   const [coreOnly, setCoreOnly] = useState(false);
   const [savedOnly, setSavedOnly] = useState(false);
-  const [visibleCount, setVisibleCount] = useState(20);
 
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string>(
+    staticConcepts[0]?.concept_id ?? ""
+  );
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [errorById, setErrorById] = useState<Record<string, string>>({});
 
@@ -84,13 +95,19 @@ export function QuestionsClient({ staticConcepts }: QuestionsClientProps) {
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
-      setConcepts(getAllConcepts(staticConcepts));
-      setCachedAnswers(loadStudyAnswers());
+      const merged = getAllConcepts(staticConcepts);
+      const answers = loadStudyAnswers();
+      setConcepts(merged);
+      setCachedAnswers(answers);
       setBookmarks(loadStudyBookmarks());
+      if (merged[0] && !answers[merged[0].concept_id]) {
+        void fetchAnswer(merged[0]);
+      }
     });
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [staticConcepts]);
 
   const filtered = useMemo(() => {
@@ -107,10 +124,11 @@ export function QuestionsClient({ staticConcepts }: QuestionsClientProps) {
     });
   }, [bookmarks, concepts, coreOnly, savedOnly, searchQuery, topicFilter]);
 
-  const visibleItems = useMemo(
-    () => filtered.slice(0, visibleCount),
-    [filtered, visibleCount]
-  );
+  const activeConcept = useMemo(() => {
+    return (
+      filtered.find((c) => c.concept_id === selectedId) ?? filtered[0] ?? null
+    );
+  }, [filtered, selectedId]);
 
   const fetchAnswer = async (concept: Concept) => {
     setLoadingId(concept.concept_id);
@@ -155,12 +173,9 @@ export function QuestionsClient({ staticConcepts }: QuestionsClientProps) {
     }
   };
 
-  const handleToggleExpand = (concept: Concept) => {
-    if (expandedId === concept.concept_id) {
-      setExpandedId(null);
-      return;
-    }
-    setExpandedId(concept.concept_id);
+  const handleSelectConcept = (concept: Concept) => {
+    setSelectedId(concept.concept_id);
+    setMobileDetailOpen(true);
     if (!cachedAnswers[concept.concept_id]) {
       void fetchAnswer(concept);
     }
@@ -171,305 +186,333 @@ export function QuestionsClient({ staticConcepts }: QuestionsClientProps) {
     setBookmarks(next);
   };
 
+  const activeAnswer = activeConcept
+    ? cachedAnswers[activeConcept.concept_id]
+    : undefined;
+  const activeLoading = activeConcept
+    ? loadingId === activeConcept.concept_id
+    : false;
+  const activeError = activeConcept
+    ? errorById[activeConcept.concept_id]
+    : undefined;
+  const activeBookmarked = activeConcept
+    ? bookmarks.includes(activeConcept.concept_id)
+    : false;
+
+  const showPdfSource =
+    activeConcept &&
+    (activeConcept.source.type === "user_pdf" ||
+      activeConcept.source.page_number !== null);
+
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-page">
-      <main className="max-w-[860px] mx-auto px-6 py-8 md:py-10 space-y-6">
-          {/* Header */}
-          <header className="pb-4 border-b border-subtle">
-            <h1 className="text-xl font-semibold tracking-tight text-primary">
-              Questions &amp; Answers Bank
-            </h1>
-            <p className="text-sm text-secondary mt-1">
-              Browse QA and automation interview concepts, expand for model
-              answers, and bookmark items for quick review.
-            </p>
-          </header>
+    <div className="min-h-[calc(100vh-4rem)] grid grid-cols-1 lg:grid-cols-[18%_29%_53%] lg:divide-x divide-subtle">
+      {/* Left Pane: Search, Topics & Toggles */}
+      <aside
+        className={`bg-page p-4 space-y-5 border-b lg:border-b-0 border-subtle ${
+          mobileDetailOpen ? "hidden lg:block" : "block"
+        }`}
+      >
+        {/* Search */}
+        <div className="relative">
+          <Search className="w-4 h-4 text-secondary absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search questions..."
+            className="w-full rounded border border-subtle bg-surface pl-9 pr-3 py-2 text-base sm:text-sm text-primary placeholder:text-secondary focus:outline-none focus:border-accent"
+          />
+        </div>
 
-          {/* Search & Filters */}
-          <section className="bg-surface border border-subtle rounded-md p-4 space-y-4">
-            <div className="flex flex-col sm:flex-row gap-3">
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 text-secondary absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setVisibleCount(20);
-                  }}
-                  placeholder="Search by keyword or subtopic..."
-                  className="w-full rounded border border-subtle bg-page pl-9 pr-3 py-2 text-sm text-primary placeholder:text-secondary focus:outline-none focus:border-accent"
-                />
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCoreOnly((prev) => !prev);
-                    setVisibleCount(20);
-                  }}
-                  className={`px-3 py-2 rounded text-xs font-medium border transition-colors cursor-pointer ${
-                    coreOnly
-                      ? "border-accent text-accent bg-accent/5"
-                      : "border-subtle bg-surface text-primary hover:bg-page"
-                  }`}
-                >
-                  Core Questions
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSavedOnly((prev) => !prev);
-                    setVisibleCount(20);
-                  }}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded text-xs font-medium border transition-colors cursor-pointer ${
-                    savedOnly
-                      ? "border-accent text-accent bg-accent/5"
-                      : "border-subtle bg-surface text-primary hover:bg-page"
-                  }`}
-                >
-                  <Bookmark className="w-3.5 h-3.5" strokeWidth={1.5} />
-                  <span>Saved</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Topic Filter Pills */}
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setTopicFilter("all");
-                  setVisibleCount(20);
-                }}
-                className={`px-3 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
-                  topicFilter === "all"
-                    ? "bg-primary text-white border-primary"
-                    : "bg-surface text-primary border-subtle hover:bg-page"
-                }`}
-              >
-                All
-              </button>
-              {TOPICS.map((t) => (
+        {/* Topics List */}
+        <div className="space-y-1.5">
+          <div className="font-mono text-[11px] uppercase tracking-wider text-secondary px-1">
+            Topics
+          </div>
+          <div className="flex flex-wrap lg:flex-col gap-1">
+            <button
+              type="button"
+              onClick={() => setTopicFilter("all")}
+              className={`text-left px-2.5 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${
+                topicFilter === "all"
+                  ? "bg-accent-tint text-accent lg:border-l-2 lg:border-accent"
+                  : "text-secondary hover:text-primary hover:bg-surface"
+              }`}
+            >
+              All Topics
+            </button>
+            {TOPICS.map((t) => {
+              const active = topicFilter === t.id;
+              return (
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => {
-                    setTopicFilter(t.id);
-                    setVisibleCount(20);
-                  }}
-                  className={`px-3 py-1 rounded text-xs font-medium border transition-colors cursor-pointer ${
-                    topicFilter === t.id
-                      ? "bg-primary text-white border-primary"
-                      : "bg-surface text-primary border-subtle hover:bg-page"
+                  onClick={() => setTopicFilter(t.id)}
+                  className={`text-left px-2.5 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${
+                    active
+                      ? "bg-accent-tint text-accent lg:border-l-2 lg:border-accent"
+                      : "text-secondary hover:text-primary hover:bg-surface"
                   }`}
                 >
-                  {t.shortLabel}
+                  {TOPIC_NAV_LABELS[t.id]}
                 </button>
-              ))}
-            </div>
-          </section>
+              );
+            })}
+          </div>
+        </div>
 
-          {/* Question List */}
-          <section className="space-y-3">
-            {visibleItems.length === 0 ? (
-              <div className="bg-surface border border-subtle rounded-md p-8 text-center text-sm text-secondary">
-                No matching questions found. Try clearing your filters or search
-                query.
-              </div>
-            ) : (
-              <div className="bg-surface border border-subtle rounded-md divide-y divide-subtle">
-                {visibleItems.map((concept) => {
-                  const isExpanded = expandedId === concept.concept_id;
-                  const isBookmarked = bookmarks.includes(concept.concept_id);
-                  const cached = cachedAnswers[concept.concept_id];
-                  const isLoading = loadingId === concept.concept_id;
-                  const errMsg = errorById[concept.concept_id];
+        {/* Quiet Toggles */}
+        <div className="pt-3 border-t border-subtle flex lg:flex-col gap-2">
+          <button
+            type="button"
+            onClick={() => setCoreOnly((prev) => !prev)}
+            className={`px-3 py-1.5 rounded border text-xs font-medium text-left transition-colors cursor-pointer ${
+              coreOnly
+                ? "border-accent text-accent bg-accent-tint"
+                : "border-subtle bg-surface text-secondary hover:text-primary"
+            }`}
+          >
+            Core Questions
+          </button>
+          <button
+            type="button"
+            onClick={() => setSavedOnly((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded border text-xs font-medium text-left transition-colors cursor-pointer ${
+              savedOnly
+                ? "border-accent text-accent bg-accent-tint"
+                : "border-subtle bg-surface text-secondary hover:text-primary"
+            }`}
+          >
+            <Bookmark className="w-3.5 h-3.5" strokeWidth={1.5} />
+            <span>Saved</span>
+          </button>
+        </div>
+      </aside>
 
-                  return (
-                    <div key={concept.concept_id}>
-                      {/* Row Header */}
-                      <div className="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-page/40 transition-colors">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleExpand(concept)}
-                          className="flex-1 min-w-0 text-left flex items-center justify-between gap-3 cursor-pointer"
-                        >
-                          <div className="min-w-0">
-                            <div className="text-sm font-medium text-primary">
-                              {concept.title}
-                            </div>
-                            <div className="flex items-center gap-2 mt-1 flex-wrap">
-                              <span className="font-mono text-[11px] text-secondary">
-                                {TOPIC_LABELS[concept.topic]}
-                              </span>
-                              <span className="text-subtle">·</span>
-                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded border border-subtle bg-page text-secondary">
-                                {DIFFICULTY_LABEL[concept.difficulty]}
-                              </span>
-                            </div>
-                          </div>
-                          {isExpanded ? (
-                            <ChevronUp className="w-4 h-4 text-secondary shrink-0" />
-                          ) : (
-                            <ChevronDown className="w-4 h-4 text-secondary shrink-0" />
-                          )}
-                        </button>
+      {/* Middle Pane: Scrollable Question List */}
+      <section
+        className={`bg-surface lg:max-h-[calc(100vh-4rem)] lg:overflow-y-auto divide-y divide-subtle ${
+          mobileDetailOpen ? "hidden lg:block" : "block"
+        }`}
+      >
+        {filtered.length === 0 ? (
+          <div className="p-8 text-center text-sm text-secondary">
+            No matching questions found.
+          </div>
+        ) : (
+          filtered.map((concept) => {
+            const isActive = activeConcept?.concept_id === concept.concept_id;
+            const isBookmarked = bookmarks.includes(concept.concept_id);
 
-                        <button
-                          type="button"
-                          onClick={() => handleToggleBookmark(concept.concept_id)}
-                          aria-label={
-                            isBookmarked ? "Remove bookmark" : "Bookmark question"
-                          }
-                          className={`p-1.5 rounded border transition-colors cursor-pointer shrink-0 ${
-                            isBookmarked
-                              ? "border-accent/40 text-accent bg-accent/5"
-                              : "border-transparent text-secondary hover:text-primary hover:bg-page"
-                          }`}
-                        >
-                          <Bookmark
-                            className="w-4 h-4"
-                            strokeWidth={1.5}
-                            fill={isBookmarked ? "currentColor" : "none"}
-                          />
-                        </button>
-                      </div>
-
-                      {/* Expanded Answer Panel */}
-                      {isExpanded && (
-                        <div className="px-5 pb-5 pt-3 border-t border-subtle bg-page/30 space-y-4">
-                          {isLoading && !cached && (
-                            <div className="space-y-3 py-2">
-                              <div className="h-4 w-2/3 bg-subtle/60 rounded animate-pulse" />
-                              <div className="h-20 w-full bg-subtle/40 rounded animate-pulse" />
-                              <div className="h-16 w-5/6 bg-subtle/40 rounded animate-pulse" />
-                            </div>
-                          )}
-
-                          {errMsg && (
-                            <div className="p-3 rounded border border-missed/40 bg-surface flex items-center justify-between gap-3 text-xs text-missed">
-                              <span>{errMsg}</span>
-                              <button
-                                type="button"
-                                onClick={() => void fetchAnswer(concept)}
-                                className="font-mono text-primary underline cursor-pointer shrink-0"
-                              >
-                                Retry
-                              </button>
-                            </div>
-                          )}
-
-                          {cached && (
-                            <div className="space-y-4">
-                              {/* Interview Question */}
-                              <div className="space-y-1">
-                                <div className="flex items-center justify-between">
-                                  <span className="font-mono text-[11px] uppercase tracking-wider text-accent">
-                                    Interview Question
-                                  </span>
-                                  <button
-                                    type="button"
-                                    disabled={isLoading}
-                                    onClick={() => void fetchAnswer(concept)}
-                                    className="inline-flex items-center gap-1 font-mono text-[11px] text-secondary hover:text-primary transition-colors cursor-pointer disabled:opacity-50"
-                                  >
-                                    <RefreshCw
-                                      className={`w-3 h-3 ${
-                                        isLoading ? "animate-spin" : ""
-                                      }`}
-                                    />
-                                    <span>
-                                      {isLoading ? "Refreshing..." : "Regenerate"}
-                                    </span>
-                                  </button>
-                                </div>
-                                <p className="text-sm font-medium text-primary leading-relaxed">
-                                  {cached.interview_question}
-                                </p>
-                              </div>
-
-                              {/* Model Answer */}
-                              <div className="p-4 rounded-md border border-subtle bg-[#F5F4F0] space-y-1.5">
-                                <div className="font-mono text-[11px] uppercase tracking-wider text-accent">
-                                  Model Answer
-                                </div>
-                                <p className="text-sm text-primary leading-relaxed whitespace-pre-line">
-                                  {cached.direct_answer}
-                                </p>
-                              </div>
-
-                              {/* Concept Breakdown */}
-                              {cached.concept_explanation && (
-                                <div className="space-y-1.5">
-                                  <div className="font-mono text-[11px] uppercase tracking-wider text-secondary">
-                                    Concept Breakdown
-                                  </div>
-                                  <div className="space-y-2">
-                                    {renderFormattedBreakdown(
-                                      cached.concept_explanation
-                                    )}
-                                  </div>
-                                </div>
-                              )}
-
-                              {/* Key Points */}
-                              {cached.key_points.length > 0 && (
-                                <div className="space-y-1.5">
-                                  <div className="font-mono text-[11px] uppercase tracking-wider text-secondary">
-                                    Key Points
-                                  </div>
-                                  <ul className="space-y-1 text-xs text-primary leading-relaxed">
-                                    {cached.key_points.map((pt, i) => (
-                                      <li
-                                        key={i}
-                                        className="flex items-start gap-2"
-                                      >
-                                        <span className="font-mono text-accent shrink-0">
-                                          •
-                                        </span>
-                                        <span>{pt}</span>
-                                      </li>
-                                    ))}
-                                  </ul>
-                                </div>
-                              )}
-
-                              {/* Subtle PDF Citation */}
-                              {concept.source.page_number !== null && (
-                                <div className="flex items-center gap-2 font-mono text-[11px] text-secondary pt-1">
-                                  <FileText className="w-3.5 h-3.5 shrink-0" />
-                                  <span>
-                                    {concept.source.file_name} — Page{" "}
-                                    {concept.source.page_number}
-                                  </span>
-                                </div>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Load More */}
-            {visibleCount < filtered.length && (
-              <div className="pt-2 flex justify-center">
+            return (
+              <div
+                key={concept.concept_id}
+                className={`px-4 py-3.5 flex items-start justify-between gap-2 transition-colors border-l-2 ${
+                  isActive
+                    ? "bg-page border-accent"
+                    : "border-transparent hover:bg-page/50"
+                }`}
+              >
                 <button
                   type="button"
-                  onClick={() => setVisibleCount((prev) => prev + 20)}
-                  className="px-4 py-2 rounded border border-subtle bg-surface hover:bg-page text-xs font-medium text-primary transition-colors cursor-pointer"
+                  onClick={() => handleSelectConcept(concept)}
+                  className="flex-1 min-w-0 text-left cursor-pointer space-y-1"
                 >
-                  Load More
+                  <div className="text-sm font-medium text-primary leading-snug">
+                    {concept.title}
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-mono text-[11px] text-secondary">
+                      {TOPIC_NAV_LABELS[concept.topic]}
+                    </span>
+                    <span className="text-subtle">·</span>
+                    <span className="font-mono text-[10px] px-1.5 py-0.5 rounded border border-subtle bg-page text-secondary">
+                      {DIFFICULTY_LABEL[concept.difficulty]}
+                    </span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleToggleBookmark(concept.concept_id)}
+                  aria-label={
+                    isBookmarked ? "Remove bookmark" : "Bookmark question"
+                  }
+                  className={`p-1 rounded transition-colors cursor-pointer shrink-0 ${
+                    isBookmarked
+                      ? "text-accent"
+                      : "text-secondary hover:text-primary"
+                  }`}
+                >
+                  <Bookmark
+                    className="w-3.5 h-3.5"
+                    strokeWidth={1.5}
+                    fill={isBookmarked ? "currentColor" : "none"}
+                  />
+                </button>
+              </div>
+            );
+          })
+        )}
+      </section>
+
+      {/* Right Pane: Reading View */}
+      <section
+        className={`bg-surface p-5 sm:p-6 lg:p-8 lg:max-h-[calc(100vh-4rem)] lg:overflow-y-auto ${
+          mobileDetailOpen ? "block" : "hidden lg:block"
+        }`}
+      >
+        {activeConcept ? (
+          <div className="space-y-6">
+            {/* Mobile Back Button */}
+            <button
+              type="button"
+              onClick={() => setMobileDetailOpen(false)}
+              className="lg:hidden inline-flex items-center gap-1.5 text-xs font-medium text-accent hover:text-accent-hover cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to Questions</span>
+            </button>
+
+            {/* Header */}
+            <div className="pb-4 border-b border-subtle flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div className="space-y-1">
+                <div className="font-mono text-[11px] uppercase tracking-wider text-secondary">
+                  {TOPIC_LABELS[activeConcept.topic]} · {activeConcept.subtopic}
+                </div>
+                <h1 className="text-lg sm:text-xl font-semibold text-primary">
+                  {activeConcept.title}
+                </h1>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={activeLoading}
+                  onClick={() => void fetchAnswer(activeConcept)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-subtle bg-surface hover:bg-page text-xs font-medium text-secondary hover:text-primary transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${
+                      activeLoading ? "animate-spin" : ""
+                    }`}
+                  />
+                  <span>{activeLoading ? "Refreshing..." : "Regenerate"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleToggleBookmark(activeConcept.concept_id)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border text-xs font-medium transition-colors cursor-pointer ${
+                    activeBookmarked
+                      ? "border-accent text-accent bg-accent-tint"
+                      : "border-subtle bg-surface text-secondary hover:text-primary"
+                  }`}
+                >
+                  <Bookmark
+                    className="w-3.5 h-3.5"
+                    strokeWidth={1.5}
+                    fill={activeBookmarked ? "currentColor" : "none"}
+                  />
+                  <span>{activeBookmarked ? "Saved" : "Bookmark"}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Loading Skeleton */}
+            {activeLoading && !activeAnswer && (
+              <div className="space-y-4 py-2">
+                <div className="h-5 w-3/4 bg-control rounded animate-pulse" />
+                <div className="h-28 w-full bg-page rounded animate-pulse" />
+                <div className="h-24 w-5/6 bg-page rounded animate-pulse" />
+              </div>
+            )}
+
+            {/* Error State */}
+            {activeError && (
+              <div className="p-3.5 rounded border border-missed/40 bg-page flex items-center justify-between gap-3 text-xs text-missed">
+                <span>{activeError}</span>
+                <button
+                  type="button"
+                  onClick={() => void fetchAnswer(activeConcept)}
+                  className="font-mono text-primary underline cursor-pointer shrink-0"
+                >
+                  Retry
                 </button>
               </div>
             )}
-          </section>
-      </main>
+
+            {/* Cached / Loaded Answer */}
+            {activeAnswer && (
+              <div className="space-y-6">
+                <div className="space-y-1.5">
+                  <div className="font-mono text-[11px] uppercase tracking-wider text-accent">
+                    Interview Question
+                  </div>
+                  <p className="text-base font-medium text-primary leading-relaxed">
+                    {activeAnswer.interview_question}
+                  </p>
+                </div>
+
+                <div className="p-4 rounded-md border border-subtle bg-page space-y-2">
+                  <div className="font-mono text-[11px] uppercase tracking-wider text-accent">
+                    Model Answer
+                  </div>
+                  <div className="space-y-2">
+                    {renderFormattedText(activeAnswer.direct_answer)}
+                  </div>
+                </div>
+
+                {activeAnswer.concept_explanation && (
+                  <div className="space-y-2">
+                    <div className="font-mono text-[11px] uppercase tracking-wider text-secondary">
+                      Concept Breakdown
+                    </div>
+                    <div className="space-y-2">
+                      {renderFormattedText(activeAnswer.concept_explanation)}
+                    </div>
+                  </div>
+                )}
+
+                {activeAnswer.key_points.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="font-mono text-[11px] uppercase tracking-wider text-secondary">
+                      Key Takeaways
+                    </div>
+                    <ul className="space-y-1.5 text-sm text-primary leading-relaxed">
+                      {activeAnswer.key_points.map((pt, i) => (
+                        <li key={i} className="flex items-start gap-2">
+                          <span className="font-mono text-accent shrink-0">
+                            •
+                          </span>
+                          <span>{pt}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Genuine PDF source citation only (no .md filenames) */}
+                {showPdfSource && (
+                  <div className="flex items-center gap-2 font-mono text-xs text-secondary bg-page px-3 py-2 rounded border border-subtle">
+                    <FileText className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {activeConcept.source.file_name}
+                      {activeConcept.source.page_number !== null
+                        ? ` — Page ${activeConcept.source.page_number}`
+                        : ""}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="py-12 text-center text-sm text-secondary">
+            Select a question from the list to view its model answer and
+            breakdown.
+          </div>
+        )}
+      </section>
     </div>
   );
 }
