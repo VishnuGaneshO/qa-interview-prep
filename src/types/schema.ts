@@ -61,12 +61,26 @@ export type ProgressMap = Record<string, ConceptProgress>;
 
 export type SessionMode = "standard" | "rapid" | "jd";
 
+export type SessionDifficulty = "mixed" | "core" | "advanced";
+
 export type JdWeights = Partial<Record<TopicId, number>>;
 
+export interface InterviewJdContext {
+  role_title: string;
+  seniority_level: string;
+  core_skills: string[];
+  tools_and_stack: string[];
+  focus_areas: string[];
+}
+
 export interface SessionConfig {
-  topicFilter: TopicId | "all";
+  topicFilter?: TopicId | "all";
+  selectedTopics: TopicId[];
+  difficulty: SessionDifficulty;
   count: 3 | 5 | 10;
   mode: SessionMode;
+  selectedJdId?: string | null;
+  jdContext?: InterviewJdContext | null;
   jdWeights?: JdWeights | null;
   jdSummary?: string | null;
 }

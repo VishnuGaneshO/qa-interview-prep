@@ -339,8 +339,12 @@ export function saveSessionConfig(config: SessionConfig): void {
 export function loadSessionConfig(): SessionConfig {
   const fallback: SessionConfig = {
     topicFilter: "all",
+    selectedTopics: [],
+    difficulty: "mixed",
     count: 5,
     mode: "standard",
+    selectedJdId: null,
+    jdContext: null,
     jdWeights: null,
     jdSummary: null,
   };
@@ -351,8 +355,21 @@ export function loadSessionConfig(): SessionConfig {
     const parsed = JSON.parse(raw) as Partial<SessionConfig>;
     return {
       topicFilter: parsed.topicFilter ?? "all",
+      selectedTopics: Array.isArray(parsed.selectedTopics)
+        ? parsed.selectedTopics
+        : parsed.topicFilter && parsed.topicFilter !== "all"
+        ? [parsed.topicFilter]
+        : [],
+      difficulty:
+        parsed.difficulty === "mixed" ||
+        parsed.difficulty === "core" ||
+        parsed.difficulty === "advanced"
+          ? parsed.difficulty
+          : "mixed",
       count: parsed.count === 3 || parsed.count === 5 || parsed.count === 10 ? parsed.count : 5,
       mode: parsed.mode === "standard" || parsed.mode === "rapid" || parsed.mode === "jd" ? parsed.mode : "standard",
+      selectedJdId: parsed.selectedJdId ?? null,
+      jdContext: parsed.jdContext ?? null,
       jdWeights: parsed.jdWeights ?? null,
       jdSummary: parsed.jdSummary ?? null,
     };

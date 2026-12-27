@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
   AlertTriangle,
-  ArrowLeft,
+  ArrowRight,
   Check,
   FileText,
   Loader2,
@@ -13,10 +13,10 @@ import {
   MicOff,
   RotateCcw,
   Send,
+  SlidersHorizontal,
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { AppSidebar } from "@/components/AppSidebar";
 import { selectSessionConcepts } from "@/lib/selector";
 import {
   createSpeechRecognizer,
@@ -28,18 +28,26 @@ import {
 } from "@/lib/speech";
 import {
   getAllConcepts,
+  loadJdAnalyses,
   loadProgress,
   loadSessionConfig,
   recordConceptRating,
+  saveSessionConfig,
 } from "@/lib/storage";
 import {
+  TOPICS,
   TOPIC_LABELS,
   type Concept,
   type InterviewEvaluation,
+  type InterviewJdContext,
   type ProgressMap,
   type Rating,
+  type SavedJdAnalysis,
   type SessionConfig,
+  type SessionDifficulty,
+  type SessionMode,
   type SyncMeta,
+  type TopicId,
 } from "@/types/schema";
 
 interface InterviewClientProps {
@@ -48,7 +56,7 @@ interface InterviewClientProps {
 }
 
 type StepPhase =
-  | "initializing"
+  | "setup"
   | "loading_question"
   | "answering"
   | "loading_followup"
@@ -93,14 +101,22 @@ function renderFormattedText(text: string) {
 
 export function InterviewClient({
   staticConcepts,
-  syncMeta,
 }: InterviewClientProps) {
   const [concepts, setConcepts] = useState<Concept[]>(staticConcepts);
   const [progress, setProgress] = useState<ProgressMap>({});
+
+  // Setup state
+  const [selectedTopics, setSelectedTopics] = useState<TopicId[]>([]);
+  const [count, setCount] = useState<3 | 5 | 10>(5);
+  const [difficulty, setDifficulty] = useState<SessionDifficulty>("mixed");
+  const [mode, setMode] = useState<SessionMode>("standard");
+  const [savedJds, setSavedJds] = useState<SavedJdAnalysis[]>([]);
+  const [selectedJdId, setSelectedJdId] = useState<string>("");
+
   const [sessionConfig, setSessionConfig] = useState<SessionConfig | null>(null);
   const [queue, setQueue] = useState<Concept[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [phase, setPhase] = useState<StepPhase>("initializing");
+  const [phase, setPhase] = useState<StepPhase>("setup");
   const [completedItems, setCompletedItems] = useState<CompletedItem[]>([]);
 
   // Per-question state
@@ -139,7 +155,12 @@ export function InterviewClient({
   }, []);
 
   const askQuestionForConcept = useCallback(
-    async (concept: Concept, currentProgress: ProgressMap, isRapid: boolean) => {
+    async (
+      concept: Concept,
+      currentProgress: ProgressMap,
+      isRapid: boolean,
+      jdContext?: InterviewJdContext | null
+    ) => {
       setPhase("loading_question");
       setError(null);
       setQuestion("");
@@ -162,6 +183,7 @@ export function InterviewClient({
             concept,
             recentScenarios,
             isRapid,
+            jdContext: jdContext ?? null,
           }),
         });
         const data = await res.json();
@@ -184,40 +206,52 @@ export function InterviewClient({
     [stopMic, ttsEnabled]
   );
 
-  const startNewSession = useCallback(() => {
-    const mergedConcepts = getAllConcepts(staticConcepts);
-    const loadedProgress = loadProgress();
-    const config = loadSessionConfig();
-    const selected = selectSessionConcepts(
-      mergedConcepts,
-      loadedProgress,
-      config
-    );
-
-    setConcepts(mergedConcepts);
-    setProgress(loadedProgress);
-    setSessionConfig(config);
-    setQueue(selected);
-    setCurrentIndex(0);
-    setCompletedItems([]);
-
-    if (selected.length > 0) {
-      void askQuestionForConcept(
-        selected[0],
+  const startSessionWithConfig = useCallback(
+    (config: SessionConfig) => {
+      const mergedConcepts = getAllConcepts(staticConcepts);
+      const loadedProgress = loadProgress();
+      const selected = selectSessionConcepts(
+        mergedConcepts,
         loadedProgress,
-        config.mode === "rapid"
+        config
       );
-    } else {
-      setPhase("complete");
-    }
-  }, [askQuestionForConcept, staticConcepts]);
+
+      saveSessionConfig(config);
+      setConcepts(mergedConcepts);
+      setProgress(loadedProgress);
+      setSessionConfig(config);
+      setQueue(selected);
+      setCurrentIndex(0);
+      setCompletedItems([]);
+
+      if (selected.length > 0) {
+        void askQuestionForConcept(
+          selected[0],
+          loadedProgress,
+          config.mode === "rapid",
+          config.mode === "jd" ? config.jdContext : null
+        );
+      } else {
+        setPhase("complete");
+      }
+    },
+    [askQuestionForConcept, staticConcepts]
+  );
 
   useEffect(() => {
     let cancelled = false;
     queueMicrotask(() => {
-      if (!cancelled) {
-        startNewSession();
-      }
+      if (cancelled) return;
+      const savedConfig = loadSessionConfig();
+      const jds = loadJdAnalyses();
+      setConcepts(getAllConcepts(staticConcepts));
+      setProgress(loadProgress());
+      setSelectedTopics(savedConfig.selectedTopics ?? []);
+      setCount(savedConfig.count);
+      setDifficulty(savedConfig.difficulty ?? "mixed");
+      setMode(savedConfig.mode);
+      setSavedJds(jds);
+      setSelectedJdId(savedConfig.selectedJdId || jds[0]?.id || "");
     });
 
     return () => {
@@ -225,8 +259,44 @@ export function InterviewClient({
       recognizerRef.current?.stop();
       stopSpeaking();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [staticConcepts]);
+
+  const handleToggleTopic = (topicId: TopicId) => {
+    setSelectedTopics((prev) =>
+      prev.includes(topicId)
+        ? prev.filter((t) => t !== topicId)
+        : [...prev, topicId]
+    );
+  };
+
+  const handleLaunchSession = () => {
+    const activeJd = savedJds.find((j) => j.id === selectedJdId) ?? null;
+    const config: SessionConfig = {
+      selectedTopics,
+      difficulty,
+      count,
+      mode,
+      selectedJdId: mode === "jd" ? activeJd?.id ?? null : null,
+      jdContext:
+        mode === "jd" && activeJd
+          ? {
+              role_title: activeJd.breakdown.role_title,
+              seniority_level: activeJd.breakdown.seniority_level,
+              core_skills: activeJd.breakdown.core_skills,
+              tools_and_stack: activeJd.breakdown.tools_and_stack,
+              focus_areas: activeJd.breakdown.focus_areas,
+            }
+          : null,
+    };
+    startSessionWithConfig(config);
+  };
+
+  const handleChangeSetup = () => {
+    stopMic();
+    stopSpeaking();
+    setError(null);
+    setPhase("setup");
+  };
 
   const toggleMic = (target: "initial" | "followup") => {
     if (isListening) {
@@ -378,7 +448,8 @@ export function InterviewClient({
       void askQuestionForConcept(
         queue[nextIndex],
         updatedProgress,
-        sessionConfig?.mode === "rapid"
+        sessionConfig?.mode === "rapid",
+        sessionConfig?.mode === "jd" ? sessionConfig.jdContext : null
       );
     } else {
       setPhase("complete");
@@ -400,129 +471,344 @@ export function InterviewClient({
   };
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-page">
-      <AppSidebar />
+    <div className="min-h-[calc(100vh-4rem)] bg-page">
+      <main className="max-w-[860px] mx-auto px-6 py-8 md:py-10 space-y-6">
+        {phase === "setup" ? (
+          <div className="space-y-6">
+            <header className="pb-4 border-b border-subtle">
+              <h1 className="text-xl font-semibold tracking-tight text-primary">
+                Mock Interview Setup
+              </h1>
+              <p className="text-sm text-secondary mt-1">
+                Choose your topics, difficulty, and interview mode to begin a
+                focused practice round.
+              </p>
+            </header>
 
-      <main className="flex-1 px-5 py-7 md:px-10 md:py-9">
-        <div className="max-w-[860px] mx-auto space-y-6">
-          {/* Top Bar */}
-          <header className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-subtle">
-            <div className="flex items-center gap-3">
-              <Link
-                href="/dashboard"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-secondary hover:text-primary transition-colors"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Dashboard</span>
-              </Link>
-              <span className="text-subtle">/</span>
-              <span className="font-mono text-xs text-primary">
-                {phase === "complete"
-                  ? "SESSION COMPLETE"
-                  : `QUESTION ${Math.min(currentIndex + 1, queue.length)} OF ${
-                      queue.length
+            <section className="bg-surface border border-subtle rounded-md p-6 space-y-6">
+              {/* 1. Topic Scope (Multi-Select) */}
+              <div className="space-y-2.5">
+                <label className="block font-mono text-[11px] uppercase tracking-wider text-secondary">
+                  Topic Scope (Multi-Select)
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTopics([])}
+                    className={`px-3 py-1.5 rounded text-xs font-medium border transition-colors cursor-pointer ${
+                      selectedTopics.length === 0
+                        ? "bg-primary text-white border-primary"
+                        : "bg-surface text-primary border-subtle hover:bg-page"
                     }`}
-              </span>
-              {sessionConfig && (
-                <span className="font-mono text-[11px] px-2 py-0.5 rounded border border-subtle bg-surface text-secondary uppercase">
-                  {sessionConfig.mode}
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2">
-              {ttsSupported && (
-                <button
-                  type="button"
-                  onClick={handleToggleTts}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border text-xs font-medium transition-colors cursor-pointer ${
-                    ttsEnabled
-                      ? "border-accent text-accent bg-accent/5"
-                      : "border-subtle bg-surface text-secondary hover:text-primary"
-                  }`}
-                >
-                  {ttsEnabled ? (
-                    <Volume2 className="w-3.5 h-3.5" />
-                  ) : (
-                    <VolumeX className="w-3.5 h-3.5" />
-                  )}
-                  <span>{ttsEnabled ? "Voice On" : "Voice Off"}</span>
-                </button>
-              )}
-            </div>
-          </header>
-
-          {/* Error Banner */}
-          {error && (
-            <div className="p-3.5 rounded border border-missed/40 bg-surface flex items-start gap-2.5 text-xs text-missed">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <div className="flex-1">
-                <p className="font-medium">{error}</p>
-              </div>
-            </div>
-          )}
-
-          {/* Complete Screen */}
-          {phase === "complete" ? (
-            <section className="bg-surface border border-subtle rounded-md p-6 space-y-5">
-              <div>
-                <h1 className="text-lg font-semibold text-primary">
-                  Session Complete
-                </h1>
-                <p className="text-sm text-secondary mt-1">
-                  Your ratings and cooldowns have been saved locally.
-                </p>
-              </div>
-
-              <div className="divide-y divide-subtle border border-subtle rounded">
-                {completedItems.map(({ concept, rating }) => {
-                  const badgeColor =
-                    rating === "solid"
-                      ? "text-solid border-solid/30"
-                      : rating === "shaky"
-                      ? "text-shaky border-shaky/30"
-                      : "text-missed border-missed/30";
-                  return (
-                    <div
-                      key={concept.concept_id}
-                      className="px-4 py-3 flex items-center justify-between gap-3"
-                    >
-                      <div>
-                        <div className="text-sm font-medium text-primary">
-                          {concept.title}
-                        </div>
-                        <div className="font-mono text-[11px] text-secondary mt-0.5">
-                          {TOPIC_LABELS[concept.topic]} / {concept.subtopic}
-                        </div>
-                      </div>
-                      <span
-                        className={`font-mono text-[11px] uppercase px-2 py-0.5 rounded border ${badgeColor}`}
+                  >
+                    All Topics
+                  </button>
+                  {TOPICS.map((t) => {
+                    const active = selectedTopics.includes(t.id);
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => handleToggleTopic(t.id)}
+                        className={`px-3 py-1.5 rounded text-xs font-medium border transition-colors cursor-pointer ${
+                          active
+                            ? "bg-primary text-white border-primary"
+                            : "bg-surface text-primary border-subtle hover:bg-page"
+                        }`}
                       >
-                        {rating}
-                      </span>
-                    </div>
-                  );
-                })}
+                        {t.shortLabel}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 pt-2">
+              {/* 2. Session Length & Difficulty (Side by Side) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-4 border-t border-subtle">
+                <div className="space-y-2">
+                  <label className="block font-mono text-[11px] uppercase tracking-wider text-secondary">
+                    Session Length
+                  </label>
+                  <div className="inline-flex rounded border border-subtle overflow-hidden">
+                    {([3, 5, 10] as const).map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => setCount(n)}
+                        className={`px-4 py-1.5 font-mono text-xs font-medium transition-colors cursor-pointer border-r last:border-r-0 border-subtle ${
+                          count === n
+                            ? "bg-page text-primary font-semibold"
+                            : "bg-surface text-secondary hover:text-primary"
+                        }`}
+                      >
+                        {n} Qs
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="block font-mono text-[11px] uppercase tracking-wider text-secondary">
+                    Difficulty
+                  </label>
+                  <div className="inline-flex rounded border border-subtle overflow-hidden">
+                    {(
+                      [
+                        { id: "mixed", label: "Mixed" },
+                        { id: "core", label: "Core" },
+                        { id: "advanced", label: "Advanced" },
+                      ] as const
+                    ).map((d) => (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => setDifficulty(d.id)}
+                        className={`px-4 py-1.5 text-xs font-medium transition-colors cursor-pointer border-r last:border-r-0 border-subtle ${
+                          difficulty === d.id
+                            ? "bg-page text-primary font-semibold"
+                            : "bg-surface text-secondary hover:text-primary"
+                        }`}
+                      >
+                        {d.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* 3. Interview Mode */}
+              <div className="space-y-2.5 pt-4 border-t border-subtle">
+                <label className="block font-mono text-[11px] uppercase tracking-wider text-secondary">
+                  Interview Mode
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {(
+                    [
+                      {
+                        id: "standard",
+                        title: "Standard Practice",
+                        desc: "Balanced scenario questions with follow-ups and coaching.",
+                      },
+                      {
+                        id: "rapid",
+                        title: "Rapid 2-Min Revision",
+                        desc: "Crisp core questions for fast interview recall.",
+                      },
+                      {
+                        id: "jd",
+                        title: "JD-Targeted",
+                        desc: "Questions tailored to a saved job description.",
+                      },
+                    ] as const
+                  ).map((m) => {
+                    const active = mode === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setMode(m.id)}
+                        className={`p-3.5 rounded-md border text-left transition-colors cursor-pointer ${
+                          active
+                            ? "border-accent bg-accent/5"
+                            : "border-subtle bg-surface hover:bg-page"
+                        }`}
+                      >
+                        <div
+                          className={`text-xs font-semibold ${
+                            active ? "text-accent" : "text-primary"
+                          }`}
+                        >
+                          {m.title}
+                        </div>
+                        <p className="text-[11px] text-secondary mt-1 leading-relaxed">
+                          {m.desc}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 4. Saved Job Description Selector */}
+              {mode === "jd" && (
+                <div className="p-4 rounded border border-subtle bg-page space-y-2">
+                  <label
+                    htmlFor="saved-jd-select"
+                    className="block font-mono text-[11px] uppercase tracking-wider text-secondary"
+                  >
+                    Saved Job Description
+                  </label>
+                  {savedJds.length > 0 ? (
+                    <select
+                      id="saved-jd-select"
+                      value={selectedJdId}
+                      onChange={(e) => setSelectedJdId(e.target.value)}
+                      className="w-full rounded border border-subtle bg-surface px-3 py-2 text-sm text-primary focus:outline-none focus:border-accent"
+                    >
+                      {savedJds.map((jd) => (
+                        <option key={jd.id} value={jd.id}>
+                          {jd.label} ({jd.created_at.slice(0, 10)})
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <p className="text-xs text-secondary">
+                      No saved job descriptions found yet.{" "}
+                      <Link
+                        href="/jd-analysis"
+                        className="text-accent hover:text-accent-hover underline"
+                      >
+                        Analyze a JD first
+                      </Link>{" "}
+                      to tailor your mock interview.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Footer Row */}
+              <div className="pt-4 border-t border-subtle flex flex-wrap items-center justify-between gap-3">
+                <span className="text-xs text-secondary">
+                  {selectedTopics.length === 0
+                    ? "All topics selected."
+                    : `${selectedTopics.length} topic(s) selected.`}{" "}
+                  Voice and text answers supported.
+                </span>
                 <button
                   type="button"
-                  onClick={startNewSession}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded bg-accent hover:bg-accent-hover text-white text-sm font-medium transition-colors cursor-pointer"
+                  disabled={mode === "jd" && savedJds.length === 0}
+                  onClick={handleLaunchSession}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded bg-accent hover:bg-accent-hover text-white text-sm font-medium transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                 >
-                  <RotateCcw className="w-4 h-4" />
-                  <span>Start Another Session</span>
+                  <span>Start Interview Session</span>
+                  <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
                 </button>
-                <Link
-                  href="/dashboard"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded border border-subtle bg-surface hover:bg-page text-sm font-medium text-primary transition-colors"
-                >
-                  <span>Return to Dashboard</span>
-                </Link>
               </div>
             </section>
-          ) : (
+          </div>
+        ) : (
+          <>
+            {/* Active Session Top Bar */}
+            <header className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-subtle">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleChangeSetup}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-secondary hover:text-primary transition-colors cursor-pointer"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  <span>Change Setup</span>
+                </button>
+                <span className="text-subtle">/</span>
+                <span className="font-mono text-xs text-primary">
+                  {phase === "complete"
+                    ? "SESSION COMPLETE"
+                    : `QUESTION ${Math.min(
+                        currentIndex + 1,
+                        queue.length
+                      )} OF ${queue.length}`}
+                </span>
+                {sessionConfig && (
+                  <span className="font-mono text-[11px] px-2 py-0.5 rounded border border-subtle bg-surface text-secondary uppercase">
+                    {sessionConfig.mode}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                {ttsSupported && (
+                  <button
+                    type="button"
+                    onClick={handleToggleTts}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border text-xs font-medium transition-colors cursor-pointer ${
+                      ttsEnabled
+                        ? "border-accent text-accent bg-accent/5"
+                        : "border-subtle bg-surface text-secondary hover:text-primary"
+                    }`}
+                  >
+                    {ttsEnabled ? (
+                      <Volume2 className="w-3.5 h-3.5" />
+                    ) : (
+                      <VolumeX className="w-3.5 h-3.5" />
+                    )}
+                    <span>{ttsEnabled ? "Voice On" : "Voice Off"}</span>
+                  </button>
+                )}
+              </div>
+            </header>
+
+            {/* Error Banner */}
+            {error && (
+              <div className="p-3.5 rounded border border-missed/40 bg-surface flex items-start gap-2.5 text-xs text-missed">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <div className="flex-1">
+                  <p className="font-medium">{error}</p>
+                </div>
+              </div>
+            )}
+
+            {/* Complete Screen */}
+            {phase === "complete" ? (
+              <section className="bg-surface border border-subtle rounded-md p-6 space-y-5">
+                <div>
+                  <h1 className="text-lg font-semibold text-primary">
+                    Session Complete
+                  </h1>
+                  <p className="text-sm text-secondary mt-1">
+                    Your ratings and cooldowns have been saved locally.
+                  </p>
+                </div>
+
+                <div className="divide-y divide-subtle border border-subtle rounded">
+                  {completedItems.map(({ concept, rating }) => {
+                    const badgeColor =
+                      rating === "solid"
+                        ? "text-solid border-solid/30"
+                        : rating === "shaky"
+                        ? "text-shaky border-shaky/30"
+                        : "text-missed border-missed/30";
+                    return (
+                      <div
+                        key={concept.concept_id}
+                        className="px-4 py-3 flex items-center justify-between gap-3"
+                      >
+                        <div>
+                          <div className="text-sm font-medium text-primary">
+                            {concept.title}
+                          </div>
+                          <div className="font-mono text-[11px] text-secondary mt-0.5">
+                            {TOPIC_LABELS[concept.topic]} / {concept.subtopic}
+                          </div>
+                        </div>
+                        <span
+                          className={`font-mono text-[11px] uppercase px-2 py-0.5 rounded border ${badgeColor}`}
+                        >
+                          {rating}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={handleLaunchSession}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded bg-accent hover:bg-accent-hover text-white text-sm font-medium transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    <span>Start Another Session</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleChangeSetup}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded border border-subtle bg-surface hover:bg-page text-sm font-medium text-primary transition-colors cursor-pointer"
+                  >
+                    <span>Change Setup</span>
+                  </button>
+                </div>
+              </section>
+            ) : (
             currentConcept && (
               <div className="space-y-5">
                 {/* Concept Metadata Strip */}
@@ -975,7 +1261,8 @@ export function InterviewClient({
               </div>
             )
           )}
-        </div>
+          </>
+        )}
       </main>
     </div>
   );

@@ -9,7 +9,6 @@ import {
   RefreshCw,
   Search,
 } from "lucide-react";
-import { AppSidebar } from "@/components/AppSidebar";
 import {
   getAllConcepts,
   loadStudyAnswers,
@@ -173,11 +172,8 @@ export function QuestionsClient({ staticConcepts }: QuestionsClientProps) {
   };
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-page">
-      <AppSidebar />
-
-      <main className="flex-1 px-5 py-7 md:px-10 md:py-9">
-        <div className="max-w-[860px] mx-auto space-y-6">
+    <div className="min-h-[calc(100vh-4rem)] bg-page">
+      <main className="max-w-[860px] mx-auto px-6 py-8 md:py-10 space-y-6">
           {/* Header */}
           <header className="pb-4 border-b border-subtle">
             <h1 className="text-xl font-semibold tracking-tight text-primary">
@@ -473,7 +469,6 @@ export function QuestionsClient({ staticConcepts }: QuestionsClientProps) {
               </div>
             )}
           </section>
-        </div>
       </main>
     </div>
   );
