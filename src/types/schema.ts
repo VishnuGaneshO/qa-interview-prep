@@ -128,3 +128,10 @@ export interface ManualDrill {
   scenario: string;
   expected_areas: string[];
 }
+
+export interface StudyAnswer {
+  interview_question: string;
+  direct_answer: string;
+  concept_explanation: string;
+  key_points: string[];
+}
