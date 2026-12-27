@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BookOpen,
   LayoutDashboard,
   Loader2,
   Mic,
@@ -96,6 +97,17 @@ export function AppSidebar({
           >
             <Terminal className="w-4 h-4 shrink-0" />
             <span>Sandboxes</span>
+          </Link>
+          <Link
+            href="/questions"
+            className={`flex items-center gap-2.5 px-3 py-2 rounded text-sm font-medium transition-colors ${
+              pathname === "/questions"
+                ? "bg-page text-primary border border-subtle"
+                : "text-secondary hover:text-primary hover:bg-page/60 border border-transparent"
+            }`}
+          >
+            <BookOpen className="w-4 h-4 shrink-0" strokeWidth={1.5} />
+            <span>Q&amp;A Bank</span>
           </Link>
         </nav>
 

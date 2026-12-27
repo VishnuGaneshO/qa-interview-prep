@@ -33,6 +33,12 @@ export default function LandingPage() {
             >
               Sandboxes
             </Link>
+            <Link
+              href="/questions"
+              className="hover:text-primary transition-colors"
+            >
+              Q&amp;A Bank
+            </Link>
           </nav>
 
           <Link

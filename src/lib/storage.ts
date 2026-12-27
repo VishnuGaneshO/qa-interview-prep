@@ -5,6 +5,7 @@ import type {
   ProgressMap,
   Rating,
   SessionConfig,
+  StudyAnswer,
   TopicId,
   TopicReadiness,
 } from "@/types/schema";
@@ -14,6 +15,8 @@ export const PROGRESS_STORAGE_KEY = "qa_prep_progress_v1";
 export const SESSION_STORAGE_KEY = "qa_prep_session_v1";
 export const JD_STORAGE_KEY = "qa_prep_jd_v1";
 export const DYNAMIC_CONCEPTS_STORAGE_KEY = "qa_prep_dynamic_concepts_v1";
+export const STUDY_ANSWERS_STORAGE_KEY = "qa_study_answers_v1";
+export const STUDY_BOOKMARKS_STORAGE_KEY = "qa_study_bookmarks_v1";
 
 const COOLDOWN_HOURS: Record<Rating, number> = {
   solid: 24 * 7, // 7 days
@@ -142,6 +145,69 @@ export function getAllConcepts(staticConcepts: Concept[]): Concept[] {
     }
   }
   return Array.from(byId.values());
+}
+
+export function loadStudyAnswers(): Record<string, StudyAnswer> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(STUDY_ANSWERS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return typeof parsed === "object" && parsed !== null
+      ? (parsed as Record<string, StudyAnswer>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveStudyAnswer(
+  conceptId: string,
+  answer: StudyAnswer
+): Record<string, StudyAnswer> {
+  const existing = loadStudyAnswers();
+  const next = { ...existing, [conceptId]: answer };
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(
+        STUDY_ANSWERS_STORAGE_KEY,
+        JSON.stringify(next)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+  return next;
+}
+
+export function loadStudyBookmarks(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(STUDY_BOOKMARKS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function toggleStudyBookmark(conceptId: string): string[] {
+  const current = loadStudyBookmarks();
+  const next = current.includes(conceptId)
+    ? current.filter((id) => id !== conceptId)
+    : [...current, conceptId];
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(
+        STUDY_BOOKMARKS_STORAGE_KEY,
+        JSON.stringify(next)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+  return next;
 }
 
 export function saveSessionConfig(config: SessionConfig): void {
