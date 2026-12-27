@@ -386,7 +386,7 @@ export function InterviewClient({
           <header className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-subtle">
             <div className="flex items-center gap-3">
               <Link
-                href="/"
+                href="/dashboard"
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-secondary hover:text-primary transition-colors"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
@@ -492,7 +492,7 @@ export function InterviewClient({
                   <span>Start Another Session</span>
                 </button>
                 <Link
-                  href="/"
+                  href="/dashboard"
                   className="inline-flex items-center gap-2 px-4 py-2 rounded border border-subtle bg-surface hover:bg-page text-sm font-medium text-primary transition-colors"
                 >
                   <span>Return to Dashboard</span>
